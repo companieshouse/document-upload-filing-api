@@ -1,7 +1,6 @@
 package uk.gov.companieshouse.efs.api.events.service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,23 +8,14 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.companieshouse.api.model.efs.events.FileConversionStatusApi;
-import uk.gov.companieshouse.api.model.efs.formtemplates.FormTemplateApi;
 import uk.gov.companieshouse.api.model.efs.submissions.FileConversionStatus;
 import uk.gov.companieshouse.api.model.efs.submissions.SubmissionStatus;
 import uk.gov.companieshouse.efs.api.email.EmailService;
 import uk.gov.companieshouse.efs.api.email.exception.EmailServiceException;
 import uk.gov.companieshouse.efs.api.email.model.InternalFailedConversionModel;
-import uk.gov.companieshouse.efs.api.events.service.exception.BarcodeException;
-import uk.gov.companieshouse.efs.api.events.service.exception.FesLoaderException;
-import uk.gov.companieshouse.efs.api.events.service.exception.InvalidTiffException;
-import uk.gov.companieshouse.efs.api.events.service.exception.TiffDownloadException;
-import uk.gov.companieshouse.efs.api.events.service.model.FesFileModel;
-import uk.gov.companieshouse.efs.api.events.service.model.FesLoaderModel;
-import uk.gov.companieshouse.efs.api.formtemplates.service.FormTemplateService;
 import uk.gov.companieshouse.efs.api.submissions.model.FileDetails;
 import uk.gov.companieshouse.efs.api.submissions.model.Submission;
 import uk.gov.companieshouse.efs.api.submissions.repository.SubmissionRepository;
-import uk.gov.companieshouse.efs.api.submissions.service.SubmissionService;
 import uk.gov.companieshouse.efs.api.submissions.service.exception.FileIncorrectStateException;
 import uk.gov.companieshouse.efs.api.submissions.service.exception.FileNotFoundException;
 import uk.gov.companieshouse.efs.api.submissions.service.exception.SubmissionIncorrectStateException;
@@ -47,35 +37,23 @@ public class EventServiceImpl implements EventService {
     private static final String FILE_INCORRECT_STATE_MESSAGE =
         "Status for file with id [%s] wasn't [%s] on submission with id [%s], couldn't update";
 
-    private SubmissionService submissionService;
-    private FormTemplateService formTemplateService;
     private EmailService emailService;
     private SubmissionRepository repository;
     private CurrentTimestampGenerator currentTimestampGenerator;
     private int maxQueuedMessages;
     private DecisionEngine decisionEngine;
-    private BarcodeGeneratorService barcodeGeneratorService;
-    private TiffDownloadService tiffDownloadService;
-    private FesLoaderService fesLoaderService;
     private ExecutionEngine executionEngine;
     private DelayedSubmissionHandlerContext delayedSubmissionHandlerContext;
 
-    public EventServiceImpl(final SubmissionService submissionService,
-        final FormTemplateService formTemplateService, final EmailService emailService,
+    public EventServiceImpl(final EmailService emailService,
         final SubmissionRepository repository, final CurrentTimestampGenerator currentTimestampGenerator,
         @Value("${max.queue.messages}") final int maxQueuedMessages, final DecisionEngine decisionEngine,
-        final BarcodeGeneratorService barcodeGeneratorService, final TiffDownloadService tiffDownloadService,
-        final FesLoaderService fesLoaderService, final ExecutionEngine executionEngine, final DelayedSubmissionHandlerContext delayedSubmissionHandlerContext) {
-        this.submissionService = submissionService;
-        this.formTemplateService = formTemplateService;
+        final ExecutionEngine executionEngine, final DelayedSubmissionHandlerContext delayedSubmissionHandlerContext) {
         this.emailService = emailService;
         this.repository = repository;
         this.currentTimestampGenerator = currentTimestampGenerator;
         this.maxQueuedMessages = maxQueuedMessages;
         this.decisionEngine = decisionEngine;
-        this.barcodeGeneratorService = barcodeGeneratorService;
-        this.tiffDownloadService = tiffDownloadService;
-        this.fesLoaderService = fesLoaderService;
         this.executionEngine = executionEngine;
         this.delayedSubmissionHandlerContext = delayedSubmissionHandlerContext;
     }
@@ -145,63 +123,6 @@ public class EventServiceImpl implements EventService {
             submission.getStatus()));
 
         repository.updateSubmission(updatedSubmission);
-    }
-
-    @Override
-    public void submitToFes() {
-        List<Submission> submissions = findSubmissionsByStatus(SubmissionStatus.READY_TO_SUBMIT);
-        submissions.forEach(submission -> {
-            try {
-                // generate barcode
-                String barcode = submission.getFormDetails().getBarcode();
-
-                LocalDateTime submittedAt = submission.getSubmittedAt() == null ? submission.getCreatedAt() : submission.getSubmittedAt();
-
-                if (barcode == null) {
-                    barcode = barcodeGeneratorService.getBarcode(submittedAt);
-                    LOGGER.debug(
-                        "Generated barcode for submission [%s]: %s".formatted(submission.getId(), barcode));
-                    submissionService.updateSubmissionBarcode(submission.getId(), barcode);
-                }
-
-                final String efsFormId = submission.getFormDetails().getFormType();
-                final FormTemplateApi formTemplate = formTemplateService.getFormTemplate(efsFormId);
-                
-                if (formTemplate == null) {
-                    throw new SubmissionIncorrectStateException(
-                        "Unrecognised form type '%s' in form details".formatted(efsFormId));
-                }
-                
-                final String fesDocType =
-                    Optional.ofNullable(formTemplate.getFesDocType()).orElseGet(formTemplate::getFormType);
-                LOGGER.debug("Submit to FES: [%s]".formatted(fesDocType));
-
-                // retrieve TIFF file
-                List<FesFileModel> tiffFiles = new ArrayList<>();
-                submission.getFormDetails().getFileDetailsList().forEach(
-                        file -> tiffFiles.add(
-                                new FesFileModel(
-                                        tiffDownloadService.downloadTiffFile(file.getConvertedFileId()), file.getNumberOfPages())));
-                LOGGER.debug("Retrieved [%d] files for submission [%s] from S3".formatted(tiffFiles.size(), submission.getId()));
-
-                // insert into FES DB
-
-                fesLoaderService.insertSubmission(
-                    new FesLoaderModel(barcode, submission.getCompany().getCompanyName(),
-                        submission.getCompany().getCompanyNumber(), fesDocType,
-                        formTemplate.isSameDay(), tiffFiles, submittedAt));
-                LOGGER.debug("Inserted submission details into FES DB for submission [%s], form [%s], same-day [%s]".formatted(
-                    submission.getId(), fesDocType, formTemplate.isSameDay() ? "Y" : "N"));
-
-                submissionService.updateSubmissionStatus(submission.getId(),
-                    SubmissionStatus.SENT_TO_FES);
-
-            }
-            catch (SubmissionIncorrectStateException | BarcodeException | TiffDownloadException | FesLoaderException | InvalidTiffException ex) {
-                LOGGER.errorContext(submission.getId(), "Unable to submit to fes" + ex.getMessage(),
-                    ex, null);
-            }
-        });
     }
 
     @Override

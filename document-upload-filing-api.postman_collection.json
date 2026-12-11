@@ -118,10 +118,6 @@
       "request": { "method": "POST", "url": "{{baseUrl}}/document-upload-filing-api/events/submissions/{{submissionId}}/files/{{fileId}}" }
     },
     {
-      "name": "Submit files to FES",
-      "request": { "method": "POST", "url": "{{baseUrl}}/document-upload-filing-api/events/submit-files-to-fes" }
-    },
-    {
       "name": "Complete FES submission",
       "request": { "method": "POST", "url": "{{baseUrl}}/document-upload-filing-api/fes/submissions/{{barcode}}/complete" }
     }

@@ -1,6 +1,5 @@
 package uk.gov.companieshouse.efs.api.fes.service;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +12,6 @@ import uk.gov.companieshouse.efs.api.email.EmailService;
 import uk.gov.companieshouse.efs.api.email.exception.EmailServiceException;
 import uk.gov.companieshouse.efs.api.email.model.ExternalAcceptEmailModel;
 import uk.gov.companieshouse.efs.api.email.model.ExternalRejectEmailModel;
-import uk.gov.companieshouse.efs.api.fes.service.exception.ChipsServiceException;
 import uk.gov.companieshouse.efs.api.submissions.model.RejectReason;
 import uk.gov.companieshouse.efs.api.submissions.model.Submission;
 import uk.gov.companieshouse.efs.api.submissions.repository.SubmissionRepository;
@@ -30,18 +28,16 @@ public class FesServiceImpl implements FesService {
 
     private EmailService emailService;
 
-    private ChipsService chipsService;
-
     private SubmissionService submissionService;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
     private static final String SUBMISSION_NOT_FOUND = "Submission not found for barcode [%s]";
     private static final String SUBMISSION_INVALID_STATUS = "Submission [%s] has invalid status: [%s]";
 
-    public FesServiceImpl(final SubmissionRepository repository, final EmailService emailService, final ChipsService chipsService, final SubmissionService submissionService) {
+    public FesServiceImpl(final SubmissionRepository repository, final EmailService emailService,
+        final SubmissionService submissionService) {
         this.repository = repository;
         this.emailService = emailService;
-        this.chipsService = chipsService;
         this.submissionService = submissionService;
     }
 
@@ -72,7 +68,7 @@ public class FesServiceImpl implements FesService {
         //send Email
         try {
             if (status.equals(FesSubmissionStatus.REJECTED)) {
-                List<String> rejectReasons = getRejectReasons(barcode, submission.getId());
+                List<String> rejectReasons = List.of();
                 updatedSubmission = Submission.builder(updatedSubmission).withChipsRejectReasons(rejectReasons.stream().map(RejectReason::new).toList()).build();
 
                 emailService.sendExternalReject(new ExternalRejectEmailModel(updatedSubmission, rejectReasons));
@@ -92,20 +88,4 @@ public class FesServiceImpl implements FesService {
         submissionService.updateSubmission(updatedSubmission);
     }
 
-    private List<String> getRejectReasons(String barcode, String submissionId) {
-        List<String> rejectReasons = new ArrayList<>();
-        try {
-            rejectReasons = chipsService.getRejectReasons(barcode);
-        } catch (ChipsServiceException ex) {
-            // For a ChipsServiceException log error but still send the external email
-            Map<String, Object> debug = new HashMap<>();
-            debug.put("submissionId", submissionId);
-            debug.put("barcode", barcode);
-            debug.put("reason", ex.getMessage());
-
-            LOGGER.errorContext(submissionId,
-                    "Error reading reject reasons for submission", null, null);
-        }
-        return rejectReasons;
-    }
 }
