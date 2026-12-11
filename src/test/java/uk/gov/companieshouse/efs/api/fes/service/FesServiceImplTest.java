@@ -2,7 +2,6 @@ package uk.gov.companieshouse.efs.api.fes.service;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,7 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,9 +26,7 @@ import uk.gov.companieshouse.efs.api.email.EmailService;
 import uk.gov.companieshouse.efs.api.email.exception.EmailServiceException;
 import uk.gov.companieshouse.efs.api.email.model.ExternalAcceptEmailModel;
 import uk.gov.companieshouse.efs.api.email.model.ExternalRejectEmailModel;
-import uk.gov.companieshouse.efs.api.fes.service.exception.ChipsServiceException;
 import uk.gov.companieshouse.efs.api.submissions.model.FormDetails;
-import uk.gov.companieshouse.efs.api.submissions.model.RejectReason;
 import uk.gov.companieshouse.efs.api.submissions.model.Submission;
 import uk.gov.companieshouse.efs.api.submissions.repository.SubmissionRepository;
 import uk.gov.companieshouse.efs.api.submissions.service.SubmissionService;
@@ -55,9 +51,6 @@ class FesServiceImplTest {
     private SubmissionService submissionService;
 
     @Mock
-    private ChipsService chipsService;
-
-    @Mock
     private EmailService emailService;
 
     @Mock
@@ -70,7 +63,7 @@ class FesServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        fesService = new FesServiceImpl(repository, emailService, chipsService, submissionService);
+        fesService = new FesServiceImpl(repository, emailService, submissionService);
     }
 
     @Test
@@ -94,7 +87,6 @@ class FesServiceImplTest {
     @Test
     void testUpdateSubmissionStatusByBarcodeRejectedSuccess(){
         //given
-        when(chipsService.getRejectReasons(any())).thenReturn(Collections.singletonList("test Reasons"));
         when(repository.readByBarcode(BARCODE)).thenReturn(submission);
         when(submission.getStatus()).thenReturn(SubmissionStatus.SENT_TO_FES);
 
@@ -103,11 +95,10 @@ class FesServiceImplTest {
 
         //then
         verify(repository).readByBarcode(BARCODE);
-        verify(chipsService).getRejectReasons("123");
         verify(emailService).sendExternalReject(rejectEmailCaptor.capture());
         Submission expected = rejectEmailCaptor.getValue().submission();
         assertThat(expected.getStatus(), is(equalTo(SubmissionStatus.REJECTED)));
-        assertThat(expected.getChipsRejectReasons(), contains(new RejectReason("test Reasons")));
+        assertThat(expected.getChipsRejectReasons(), is(empty()));
         verify(submissionService).updateSubmission(expected);
     }
 
@@ -116,7 +107,6 @@ class FesServiceImplTest {
         //given
         when(submission.getFormDetails()).thenReturn(formDetails);
         when(formDetails.getBarcode()).thenReturn("123");
-        when(chipsService.getRejectReasons(any())).thenReturn(Collections.singletonList("test Reasons"));
         when(repository.readByBarcode(BARCODE)).thenReturn(submission);
         when(submission.getStatus()).thenReturn(SubmissionStatus.SENT_TO_FES);
         doThrow(new EmailServiceException("")).when(emailService).sendExternalReject(any());
@@ -125,26 +115,6 @@ class FesServiceImplTest {
         fesService.updateSubmissionStatusByBarcode(BARCODE, FesSubmissionStatus.REJECTED);
 
         //then
-        verify(chipsService).getRejectReasons("123");
-        verify(emailService).sendExternalReject(rejectEmailCaptor.capture());
-        Submission expected = rejectEmailCaptor.getValue().submission();
-        assertThat(expected.getStatus(), is(equalTo(SubmissionStatus.REJECTED)));
-        assertThat(expected.getChipsRejectReasons(), contains(new RejectReason("test Reasons")));
-        verify(submissionService).updateSubmission(expected);
-    }
-
-    @Test
-    void testUpdateSubmissionStatusByBarcodeRejectedChipsException(){
-        //given
-        when(repository.readByBarcode(BARCODE)).thenReturn(submission);
-        when(submission.getStatus()).thenReturn(SubmissionStatus.SENT_TO_FES);
-        doThrow(new ChipsServiceException("")).when(chipsService).getRejectReasons(any());
-
-        //when
-        fesService.updateSubmissionStatusByBarcode(BARCODE, FesSubmissionStatus.REJECTED);
-
-        //then
-        verify(chipsService).getRejectReasons("123");
         verify(emailService).sendExternalReject(rejectEmailCaptor.capture());
         Submission expected = rejectEmailCaptor.getValue().submission();
         assertThat(expected.getStatus(), is(equalTo(SubmissionStatus.REJECTED)));
@@ -166,7 +136,6 @@ class FesServiceImplTest {
                 assertThrows(SubmissionIncorrectStateException.class, actual);
         assertEquals("Submission [%s] has invalid status: [%s]".formatted(null, SubmissionStatus.OPEN), ex.getMessage());
         verifyNoInteractions(emailService);
-        verifyNoInteractions(chipsService);
         verifyNoInteractions(submissionService);
     }
 
@@ -183,7 +152,6 @@ class FesServiceImplTest {
                 assertThrows(SubmissionNotFoundException.class, actual);
         assertEquals("Submission not found for barcode [%s]".formatted(BARCODE), ex.getMessage());
         verifyNoInteractions(emailService);
-        verifyNoInteractions(chipsService);
         verifyNoInteractions(submissionService);
     }
 }
