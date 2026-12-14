@@ -8,7 +8,7 @@ locals {
   eric_port                  = "10000"
   docker_repo                = "document-upload-filing-api"
   kms_alias                  = "alias/${var.aws_profile}/environment-services-kms"
-  lb_listener_rule_priority  = 38
+  lb_listener_rule_priority  = 46
   lb_listener_paths          = ["/document-upload-filing-api/*", "/document-upload-filing-api/submissions/new", "/document-upload-filing-api/events", "/document-upload-filing-api/events*"]
   healthcheck_path           = "/document-upload-filing-api/healthcheck" # healthcheck path for document-upload-filing-api
   healthcheck_matcher        = "200"
