@@ -5,7 +5,7 @@
     "description": "Emergency Filing Service API specification",
     "version": "0.2.4"
   },
-  "basePath": "/document-upload-filing-api",
+  "basePath": "/",
   "schemes": [
     "https"
   ],
@@ -122,6 +122,20 @@
         "Failed"
       ],
       "x-example": "Paid"
+    },
+    "transactionId": {
+      "name": "transactionId",
+      "in": "path",
+      "description": "Owning transaction ID",
+      "required": true,
+      "type": "string"
+    },
+    "submissionId": {
+      "name": "submissionId",
+      "in": "path",
+      "description": "Filing submission ID",
+      "required": true,
+      "type": "string"
     }
   },
   "responses": {
@@ -131,20 +145,13 @@
     "Created": {
       "description": "Submission created",
       "schema": {
-        "$ref": "#/definitions/submission-id"
+        "$ref": "#/definitions/submissionResponse"
       }
     },
     "Updated": {
       "description": "Resource updated",
       "schema": {
-        "type": "object",
-        "title": "Resource updated",
-        "description": "Resource updated",
-        "properties": {
-          "id": {
-            "$ref": "#/definitions/submissionResponse"
-          }
-        }
+        "$ref": "#/definitions/submissionResponse"
       }
     },
     "BadRequest": {
@@ -158,7 +165,7 @@
     }
   },
   "paths": {
-    "/submissions/new": {
+    "/transactions/{transactionId}/document-upload-filings": {
       "post": {
         "x-operationName": "newSubmission",
         "tags": [
@@ -194,12 +201,20 @@
             "$ref": "#/responses/Unauthorised"
           }
         }
-      }
-    },
-    "/submission/{submission-id}/company": {
+      },
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        }
+      ]
+    },
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/company": {
+      "parameters": [
+        {
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         }
       ],
       "put": {
@@ -246,10 +261,13 @@
         }
       }
     },
-    "/submission/{submission-id}/form": {
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/form": {
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         }
       ],
       "put": {
@@ -296,10 +314,13 @@
         }
       }
     },
-    "/submission/{submission-id}/files": {
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/files": {
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         }
       ],
       "put": {
@@ -346,10 +367,13 @@
         }
       }
     },
-    "/submission/{submission-id}/payment": {
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/payment": {
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         }
       ],
       "get": {
@@ -416,10 +440,13 @@
         }
       }
     },
-    "/submission/{submission-id}/payment-sessions": {
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/payment-sessions": {
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         },
         {
           "name": "payment-sessions",
@@ -445,18 +472,8 @@
           "application/json"
         ],
         "responses": {
-          "201": {
-            "description": "Session details updated",
-            "headers": {
-              "Date": {
-                "type": "string",
-                "format": "date-time",
-                "description": "operation timestamp"
-              }
-            },
-            "schema": {
-              "$ref": "#/definitions/payment-sessions"
-            }
+          "200": {
+            "$ref": "#/responses/Updated"
           },
           "400": {
             "$ref": "#/responses/BadRequest"
@@ -473,7 +490,7 @@
         }
       }
     },
-    "/payment-reports/finance": {
+    "/document-upload-filing-api/payment-reports/finance": {
       "post": {
         "summary": "Generate Finance reports (paid submission with a successful, failed statuses)",
         "x-operationName": "generateFinanceReports",
@@ -501,7 +518,7 @@
         }
       }
     },
-    "/payment-reports/scotland": {
+    "/document-upload-filing-api/payment-reports/scotland": {
       "post": {
         "summary": "Generate Scotland reports (paid Scottish form submission with a successful status)",
         "x-operationName": "generateScotlandReports",
@@ -529,10 +546,13 @@
         }
       }
     },
-    "/submission/{submission-id}": {
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}": {
       "parameters": [
         {
-          "$ref": "#/parameters/submission-id"
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
         }
       ],
       "get": {
@@ -594,7 +614,7 @@
         }
       }
     },
-    "/form-templates": {
+    "/document-upload-filing-api/form-templates": {
       "parameters": [
         {
           "in": "query",
@@ -637,7 +657,7 @@
         }
       }
     },
-    "/form-template": {
+    "/document-upload-filing-api/form-template": {
       "parameters": [
         {
           "$ref": "#/parameters/template-id"
@@ -673,7 +693,7 @@
         }
       }
     },
-    "/category-templates": {
+    "/document-upload-filing-api/category-templates": {
       "parameters": [
         {
           "in": "query",
@@ -716,7 +736,7 @@
         }
       }
     },
-    "/category-template/{category-id}": {
+    "/document-upload-filing-api/category-template/{category-id}": {
       "parameters": [
         {
           "$ref": "#/parameters/category-id"
@@ -752,7 +772,7 @@
         }
       }
     },
-    "/healthcheck": {
+    "/document-upload-filing-api/healthcheck": {
       "get": {
         "summary": "Service health check",
         "x-operationName": "healthCheck",
@@ -777,7 +797,7 @@
         }
       }
     },
-    "/maintenance": {
+    "/document-upload-filing-api/maintenance": {
       "get": {
         "summary": "Service maintenance check",
         "x-operationName": "maintenanceCheck",
@@ -807,7 +827,7 @@
         }
       }
     },
-    "/events/queue-files": {
+    "/document-upload-filing-api/events/queue-files": {
       "post": {
         "summary": "Poll for submitted applications. FES-enabled submissions remain submitted while FES processing is unavailable. Otherwise email submitted applications and change status to PROCESSED_BY_EMAIL",
         "x-operationName": "queuePDFs",
@@ -826,7 +846,7 @@
         }
       }
     },
-    "/events/handle-delayed-submissions": {
+    "/document-upload-filing-api/events/handle-delayed-submissions": {
       "parameters": [
         {
           "in": "query",
@@ -859,7 +879,7 @@
         }
       }
     },
-    "/events/submissions/{submission-id}/files/{file-id}": {
+    "/document-upload-filing-api/events/submissions/{submission-id}/files/{file-id}": {
       "post": {
         "summary": "Update the metadata of an attached file",
         "x-operationName": "updateAttachmentMetadata",
@@ -912,7 +932,7 @@
         }
       }
     },
-    "/fes/submissions/{barcode}/complete": {
+    "/document-upload-filing-api/fes/submissions/{barcode}/complete": {
       "post": {
         "summary": "Notify submission outcome and send relevant email using chs-notification-api",
         "x-operationName": "notifyOutcome",
@@ -959,7 +979,7 @@
         }
       }
     },
-    "/company-authentication/allow-list/{email-address}": {
+    "/document-upload-filing-api/company-authentication/allow-list/{email-address}": {
       "parameters": [
         {
           "$ref": "#/parameters/email-address"
@@ -988,6 +1008,81 @@
           },
           "401": {
             "$ref": "#/responses/Unauthorised"
+          }
+        }
+      }
+    },
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/confirmAuthorised": {
+      "parameters": [
+        {
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
+        }
+      ],
+      "put": {
+        "operationId": "submitAuthorised",
+        "summary": "Confirm authorisation to submit",
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "confirmAuthorised",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/confirmAuthorised"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Updated"
+          },
+          "400": {
+            "$ref": "#/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/responses/Unauthorised"
+          },
+          "404": {
+            "$ref": "#/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/transactions/{transactionId}/document-upload-filings/{submissionId}/pend": {
+      "parameters": [
+        {
+          "$ref": "#/parameters/transactionId"
+        },
+        {
+          "$ref": "#/parameters/submissionId"
+        }
+      ],
+      "put": {
+        "operationId": "pendSubmission",
+        "summary": "Set the submission to payment required",
+        "responses": {
+          "200": {
+            "$ref": "#/responses/Updated"
+          },
+          "400": {
+            "$ref": "#/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/responses/Unauthorised"
+          },
+          "404": {
+            "$ref": "#/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/responses/Conflict"
           }
         }
       }
@@ -1033,10 +1128,7 @@
       "title": "Submission ID",
       "description": "Submission ID",
       "type": "string",
-      "minLength": 16,
-      "maxLength": 16,
-      "pattern": "[a-f0-9]{16}$",
-      "example": "eb4668886a6db281"
+      "example": "507f1f77bcf86cd799439011"
     },
     "template-id": {
       "title": "Form template ID",
@@ -1178,12 +1270,12 @@
             "resource": {
               "type": "string",
               "format": "url",
-              "example": "http://localhost:4000/submission/eb4668886a6db281"
+              "example": "http://localhost:4000/transactions/transaction-123/document-upload-filings/eb4668886a6db281"
             },
             "self": {
               "type": "string",
               "format": "url",
-              "example": "http://localhost:4000/submission/eb4668886a6db281/payment"
+              "example": "http://localhost:4000/transactions/transaction-123/document-upload-filings/eb4668886a6db281/payment"
             }
           }
         },
@@ -1659,6 +1751,14 @@
       "title": "Boolean result",
       "description": "true or false",
       "example": true
+    },
+    "confirmAuthorised": {
+      "type": "object",
+      "properties": {
+        "confirm_authorised": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

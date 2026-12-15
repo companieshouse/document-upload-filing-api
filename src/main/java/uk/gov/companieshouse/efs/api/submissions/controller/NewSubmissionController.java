@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,7 +21,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.logging.LoggerFactory;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submissions/new")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings")
 public class NewSubmissionController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -34,12 +35,14 @@ public class NewSubmissionController {
     /**
      * Endpoint for new submission.
      *
+     * @param transactionId owning transaction ID
      * @param presenterApi  presenter details
      * @param result        bindingResult
      * @return              ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PostMapping
-    public ResponseEntity<SubmissionResponseApi> newSubmission(@RequestBody @Valid @NotNull PresenterApi presenterApi,
+    public ResponseEntity<SubmissionResponseApi> newSubmission(@PathVariable("transactionId") String transactionId,
+                                                               @RequestBody @Valid @NotNull PresenterApi presenterApi,
                                                                BindingResult result) {
 
         if (result.hasErrors()) {
@@ -52,7 +55,7 @@ public class NewSubmissionController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
-        SubmissionResponseApi id = this.submissionService.createSubmission(presenterApi);
+        SubmissionResponseApi id = this.submissionService.createSubmission(transactionId, presenterApi);
 
         return new ResponseEntity<>(id, HttpStatus.CREATED);
     }

@@ -6,6 +6,7 @@
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "transactionId", "value": "" },
     { "key": "submissionId", "value": "" },
     { "key": "fileId", "value": "" },
     { "key": "categoryId", "value": "" },
@@ -23,47 +24,47 @@
     },
     {
       "name": "Create submission",
-      "request": { "method": "POST", "url": "{{baseUrl}}/document-upload-filing-api/submissions/new" }
+      "request": { "method": "POST", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings" }
     },
     {
       "name": "Get submission",
-      "request": { "method": "GET", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}" }
+      "request": { "method": "GET", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}" }
     },
     {
       "name": "Complete submission",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}" }
     },
     {
       "name": "Update company",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/company" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/company" }
     },
     {
       "name": "Update form",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/form" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/form" }
     },
     {
       "name": "Update files",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/files" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/files" }
     },
     {
       "name": "Confirm authorised",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/confirmAuthorised" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/confirmAuthorised" }
     },
     {
       "name": "Pend submission",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/pend" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/pend" }
     },
     {
       "name": "Get payment",
-      "request": { "method": "GET", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/payment" }
+      "request": { "method": "GET", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/payment" }
     },
     {
       "name": "Update payment",
-      "request": { "method": "PATCH", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/payment" }
+      "request": { "method": "PATCH", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/payment" }
     },
     {
       "name": "Update payment session",
-      "request": { "method": "PUT", "url": "{{baseUrl}}/document-upload-filing-api/submission/{{submissionId}}/payment-sessions" }
+      "request": { "method": "PUT", "url": "{{baseUrl}}/transactions/{{transactionId}}/document-upload-filings/{{submissionId}}/payment-sessions" }
     },
     {
       "name": "Get payment templates",

@@ -34,7 +34,7 @@ import uk.gov.companieshouse.logging.LoggerFactory;
  * before the form type update is applied.</p>
  */
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/{id}/form")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}/form")
 public class ConfirmFormTypeController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -69,7 +69,7 @@ public class ConfirmFormTypeController {
      *     HTTP 400/404/409 depending on failure mode
      */
     @PutMapping
-    public ResponseEntity<SubmissionResponseApi> confirmFormType(@PathVariable final String id,
+    public ResponseEntity<SubmissionResponseApi> confirmFormType(@PathVariable("submissionId") final String id,
             @RequestBody @Valid @NotNull final FormTypeApi formType, final BindingResult result) {
 
         if (result.hasErrors()) {

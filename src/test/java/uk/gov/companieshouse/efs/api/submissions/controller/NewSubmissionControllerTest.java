@@ -21,6 +21,7 @@ import uk.gov.companieshouse.efs.api.submissions.service.SubmissionService;
 @ExtendWith(MockitoExtension.class)
 class NewSubmissionControllerTest {
 
+    private static final String TRANSACTION_ID = "transaction-123";
     @Mock
     private SubmissionResponseApi response;
 
@@ -43,10 +44,10 @@ class NewSubmissionControllerTest {
     @Test
     void testNewSubmissionReturnsId() {
         //given
-        when(submissionService.createSubmission(presenter)).thenReturn(response);
+        when(submissionService.createSubmission(TRANSACTION_ID, presenter)).thenReturn(response);
 
         //when
-        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(presenter, result);
+        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(TRANSACTION_ID, presenter, result);
 
         //then
         assertEquals(response, actual.getBody());
@@ -60,7 +61,7 @@ class NewSubmissionControllerTest {
         when(result.getFieldError()).thenReturn(new FieldError("a", "presenter.email", "invalid"));
 
         //when
-        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(presenter, result);
+        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(TRANSACTION_ID, presenter, result);
 
         //then
         assertEquals(HttpStatus.BAD_REQUEST, actual.getStatusCode());
@@ -70,11 +71,11 @@ class NewSubmissionControllerTest {
     void testValidPresenterApi() {
         //given
         PresenterApi validPresenter = new PresenterApi("demo@ch.gov.uk");
-        when(submissionService.createSubmission(validPresenter)).thenReturn(response);
+        when(submissionService.createSubmission(TRANSACTION_ID, validPresenter)).thenReturn(response);
         when(result.hasErrors()).thenReturn(false);
 
         //when
-        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(validPresenter, result);
+        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(TRANSACTION_ID, validPresenter, result);
 
         //then
         assertEquals(response, actual.getBody());
@@ -89,7 +90,7 @@ class NewSubmissionControllerTest {
         when(result.getFieldError()).thenReturn(new FieldError("presenterApi", "email", "Presenter email must not be empty"));
 
         //when
-        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(invalidPresenter, result);
+        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(TRANSACTION_ID, invalidPresenter, result);
 
         //then
         assertEquals(HttpStatus.BAD_REQUEST, actual.getStatusCode());
@@ -103,7 +104,7 @@ class NewSubmissionControllerTest {
         when(result.getFieldError()).thenReturn(new FieldError("presenterApi", "email", "Presenter email must not be empty"));
 
         //when
-        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(invalidPresenter, result);
+        ResponseEntity<SubmissionResponseApi> actual = controller.newSubmission(TRANSACTION_ID, invalidPresenter, result);
 
         //then
         assertEquals(HttpStatus.BAD_REQUEST, actual.getStatusCode());

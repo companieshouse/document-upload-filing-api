@@ -105,12 +105,12 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     @Override
-    public SubmissionResponseApi createSubmission(final PresenterApi presenterApi) {
+    public SubmissionResponseApi createSubmission(final String transactionId, final PresenterApi presenterApi) {
         LOGGER.debug("Attempting to create a submission with email: [%s]".formatted(presenterApi.getEmail()));
         final var presenter = presenterMapper.map(presenterApi);
         final var timestamp = timestampGenerator.generateTimestamp();
         final var confirmRef = confirmationReferenceGenerator.generateId();
-        final var submission = Submission.builder().withConfirmationReference(confirmRef).withPresenter(presenter)
+        final var submission = Submission.builder().withTransactionId(transactionId).withConfirmationReference(confirmRef).withPresenter(presenter)
                                    .withStatus(SubmissionStatus.OPEN).withCreatedAt(timestamp).withLastModifiedAt(timestamp).build();
         submissionRepository.create(submission);
         LOGGER.debug(

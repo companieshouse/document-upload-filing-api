@@ -13,7 +13,7 @@ import uk.gov.companieshouse.efs.api.submissions.service.exception.SubmissionNot
 import uk.gov.companieshouse.efs.api.submissions.validator.exception.SubmissionValidationException;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/{id}")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}")
 public class CompleteSubmissionController {
 
     private SubmissionService service;
@@ -29,7 +29,7 @@ public class CompleteSubmissionController {
      * @return      ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PutMapping
-    public ResponseEntity<SubmissionResponseApi> completeSubmission(@PathVariable String id) {
+    public ResponseEntity<SubmissionResponseApi> completeSubmission(@PathVariable("submissionId") String id) {
         try {
             return ResponseEntity.ok(service.completeSubmission(id));
         } catch (SubmissionNotFoundException ex) {

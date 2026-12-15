@@ -140,11 +140,12 @@ class SubmissionServiceImplTest {
         when(timestampGenerator.generateTimestamp()).thenReturn(NOW);
 
         // when
-        submissionService.createSubmission(presenterApi);
+        submissionService.createSubmission("transaction-123", presenterApi);
 
         // then
         verify(presenterMapper).map(presenterApi);
-        verify(submissionRepository).create(any(Submission.class));
+        verify(submissionRepository).create(argThat(created ->
+            "transaction-123".equals(created.getTransactionId())));
         verify(timestampGenerator).generateTimestamp();
         verify(confirmationReferenceGenerator).generateId();
     }

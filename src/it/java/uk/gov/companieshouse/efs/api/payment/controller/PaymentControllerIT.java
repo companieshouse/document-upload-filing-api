@@ -57,7 +57,7 @@ class PaymentControllerIT {
     private static final String SUB_ID = "1234567890";
     private static final String COMPANY_NUMBER = "00000000";
     private static final String PAYMENT_URL_TEMPLATE =
-            "/document-upload-filing-api/submission/{id}/payment";
+            "/transactions/{transactionId}/document-upload-filings/{submissionId}/payment";
     @Autowired
     private MockMvc mockMvc;
     @MockitoBean
@@ -149,7 +149,7 @@ class PaymentControllerIT {
         when(paymentTemplateService.getPaymentTemplate(FEE_TEMPLATE, FIXED_NOW)).thenReturn(
                 Optional.empty());
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -162,13 +162,17 @@ class PaymentControllerIT {
         when(paymentTemplateService.getPaymentTemplate(FEE_TEMPLATE, FIXED_NOW)).thenReturn(
             Optional.of(paymentTemplate));
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
             .andDo(print())
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$").hasJsonPath())
             .andExpect(jsonPath("$.id.fee").value(FEE_TEMPLATE))
             .andExpect(jsonPath("$.id.active_from").value("2019-01-08T00:00:00"))
+            .andExpect(jsonPath("$.links.resource").value(
+                "http://localhost/transactions/transaction-123/document-upload-filings/" + SUB_ID))
+            .andExpect(jsonPath("$.links.self").value(
+                "http://localhost/transactions/transaction-123/document-upload-filings/" + SUB_ID + "/payment"))
             .andExpect(jsonPath("$.items[0].amount").value("100"));
 
     }
@@ -178,7 +182,7 @@ class PaymentControllerIT {
 
         when(submissionService.readSubmission(SUB_ID)).thenReturn(null);
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -190,7 +194,7 @@ class PaymentControllerIT {
         when(submissionService.readSubmission(SUB_ID)).thenReturn(submissionApi);
         when(formTemplateService.getFormTemplate(FORM_TEMPLATE)).thenReturn(null);
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -208,7 +212,7 @@ class PaymentControllerIT {
 
         when(submissionService.readSubmission(SUB_ID)).thenReturn(testSubmissionApi);
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -223,7 +227,7 @@ class PaymentControllerIT {
 
         when(submissionService.readSubmission(SUB_ID)).thenReturn(submissionApiFormNull);
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -242,7 +246,7 @@ class PaymentControllerIT {
         when(paymentTemplateService.getPaymentTemplate(FEE_TEMPLATE, FIXED_NOW)).thenReturn(
                 Optional.of(paymentTemplate));
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -260,7 +264,7 @@ class PaymentControllerIT {
         when(paymentTemplateService.getPaymentTemplate(FEE_TEMPLATE, FIXED_NOW)).thenReturn(
                 Optional.of(paymentTemplate));
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
                 .andDo(print())
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$").doesNotExist());
@@ -279,7 +283,7 @@ class PaymentControllerIT {
         when(formTemplateService.getFormTemplate(FORM_TEMPLATE)).thenReturn(formTemplateApi);
         when(submissionService.readSubmission(SUB_ID)).thenReturn(submissionApiBlankCompNo);
 
-        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, SUB_ID).headers(httpHeaders))
+        mockMvc.perform(get(PAYMENT_URL_TEMPLATE, "transaction-123", SUB_ID).headers(httpHeaders))
             .andDo(print())
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$").doesNotExist());

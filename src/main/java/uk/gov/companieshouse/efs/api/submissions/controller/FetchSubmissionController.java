@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/{id}")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}")
 public class FetchSubmissionController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -32,7 +32,7 @@ public class FetchSubmissionController {
      * @return      ResponseEntity&lt;SubmissionApi&gt;
      */
     @GetMapping
-    public ResponseEntity<SubmissionApi> fetchSubmission(@PathVariable String id) {
+    public ResponseEntity<SubmissionApi> fetchSubmission(@PathVariable("submissionId") String id) {
 
         SubmissionApi submission = service.readSubmission(id);
 
