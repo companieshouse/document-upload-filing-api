@@ -39,10 +39,6 @@ services:
     image: jamesdbloom/mockserver:mockserver-5.5.4
     ports:
       - 1080
-#  efs-oracle:
-#    image: ${ORACLE_IMAGE_NAME}
-#    ports:
-#      - 1521
   efs-localstack:
     image: localstack/localstack:0.10.8
     ports:

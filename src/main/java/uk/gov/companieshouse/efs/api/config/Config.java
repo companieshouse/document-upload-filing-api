@@ -8,20 +8,12 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.function.Supplier;
-import javax.sql.DataSource;
 import org.apache.avro.io.EncoderFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
-import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.client.RestClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -49,7 +41,6 @@ import uk.gov.companieshouse.logging.Logger;
  */
 @Configuration
 @PropertySource("classpath:validation.properties")
-@EnableTransactionManagement
 public class Config {
     private static final String REF_PATTERN = "####-####-####-####";
     private static final String ZBASE32_SYMBOLS = "abcdefghijkmnopqrstuwxyz13456789";
@@ -62,8 +53,6 @@ public class Config {
     private String algorithm;
     @Value("${rng.provider}")
     private String provider;
-    @Value("${barcode.generator.service.url}")
-    private String barcodeGeneratorServiceUrl;
     @Value("${file.bucket.name}")
     private String fileBucketName;
     @Value("${payment.report.bucket.name}")
@@ -113,11 +102,6 @@ public class Config {
     @Bean("provider")
     String provider() {
         return provider;
-    }
-
-    @Bean("barcodeGeneratorServiceUrl")
-    String barcodeGeneratorServiceUrl() {
-        return barcodeGeneratorServiceUrl;
     }
 
     @Bean
@@ -192,48 +176,6 @@ public class Config {
     @Bean
     EncoderFactory encoderFactory() {
         return EncoderFactory.get();
-    }
-
-    @Bean
-    @Primary
-    @ConfigurationProperties("fes.datasource")
-    public DataSourceProperties fesDataSourceProperties() {
-        return new DataSourceProperties();
-    }
-
-    @Bean
-    @ConfigurationProperties("chips.datasource")
-    public DataSourceProperties chipsDataSourceProperties() {
-        return new DataSourceProperties();
-    }
-
-    @Bean("fesDataSource")
-    @Primary
-    @ConfigurationProperties("fes.datasource.configuration")
-    DataSource fesDataSource() {
-        return fesDataSourceProperties().initializeDataSourceBuilder().build();
-    }
-
-    @Bean("chipsDataSource")
-    @ConfigurationProperties("chips.datasource.configuration")
-    DataSource chipsDataSource() {
-        return chipsDataSourceProperties().initializeDataSourceBuilder().build();
-    }
-
-    @Bean("fesJdbc")
-    JdbcTemplate fesJdbcTemplate(@Qualifier("fesDataSource") DataSource dataSource) {
-        return new JdbcTemplate(dataSource);
-    }
-
-    @Bean("chipsJdbc")
-    JdbcTemplate chipsJdbcTemplate(@Qualifier("chipsDataSource") DataSource dataSource) {
-        return new JdbcTemplate(dataSource);
-    }
-
-    @Bean("fesTransactionManager")
-    @DependsOnDatabaseInitialization
-    DataSourceTransactionManager fesTransactionManager(@Qualifier("fesDataSource") DataSource dataSource) {
-        return new DataSourceTransactionManager(dataSource);
     }
 
     @Bean("idGenerator")

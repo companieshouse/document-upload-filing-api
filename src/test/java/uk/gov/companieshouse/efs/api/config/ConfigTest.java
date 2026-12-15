@@ -9,15 +9,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.test.util.ReflectionTestUtils;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -51,8 +47,6 @@ class ConfigTest {
     private Config testConfig;
 
     @Mock
-    private DataSource dataSource;
-    @Mock
     private AuthenticationHelper authHelper;
     @Mock
     private Logger logger;
@@ -82,7 +76,6 @@ class ConfigTest {
         assertThat(testConfig.symbolSet(), is(nullValue()));
         assertThat(testConfig.fileBucketName(), is(nullValue()));
         assertThat(testConfig.paymentReportBucketName(), is(nullValue()));
-        assertThat(testConfig.barcodeGeneratorServiceUrl(), is(nullValue()));
     }
 
     @Test
@@ -121,7 +114,6 @@ class ConfigTest {
         ReflectionTestUtils.setField(testConfig, "symbolSet", "xyz");
         ReflectionTestUtils.setField(testConfig, "algorithm", "ALG");
         ReflectionTestUtils.setField(testConfig, "provider", "PROV");
-        ReflectionTestUtils.setField(testConfig, "barcodeGeneratorServiceUrl", "http://barcode");
         ReflectionTestUtils.setField(testConfig, "fileBucketName", "files-bucket");
         ReflectionTestUtils.setField(testConfig, "paymentReportBucketName", "reports-bucket");
 
@@ -129,7 +121,6 @@ class ConfigTest {
         assertThat(testConfig.symbolSet(), is("xyz"));
         assertThat(testConfig.algorithm(), is("ALG"));
         assertThat(testConfig.provider(), is("PROV"));
-        assertThat(testConfig.barcodeGeneratorServiceUrl(), is("http://barcode"));
         assertThat(testConfig.fileBucketName(), is("files-bucket"));
         assertThat(testConfig.paymentReportBucketName(), is("reports-bucket"));
     }
@@ -159,24 +150,6 @@ class ConfigTest {
     @Test
     void encoderFactory() {
         assertThat(testConfig.encoderFactory(), isA(org.apache.avro.io.EncoderFactory.class));
-    }
-
-    @Test
-    void dataSourcePropertiesBeans() {
-        assertThat(testConfig.fesDataSourceProperties(), isA(DataSourceProperties.class));
-        assertThat(testConfig.chipsDataSourceProperties(), isA(DataSourceProperties.class));
-    }
-
-
-    @Test
-    void jdbcBeans() {
-        assertThat(testConfig.fesJdbcTemplate(dataSource), isA(JdbcTemplate.class));
-        assertThat(testConfig.chipsJdbcTemplate(dataSource), isA(JdbcTemplate.class));
-    }
-
-    @Test
-    void fesTransactionManager() {
-        assertThat(testConfig.fesTransactionManager(dataSource), isA(DataSourceTransactionManager.class));
     }
 
     @Test

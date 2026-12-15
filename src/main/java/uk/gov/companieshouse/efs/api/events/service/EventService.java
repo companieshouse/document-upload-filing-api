@@ -11,8 +11,6 @@ public interface EventService {
 
     void processFiles();
 
-    void submitToFes();
-
     void updateConversionFileStatus(String submissionId, String fileId, FileConversionStatusApi fileConversionStatusApi);
 
     void handleDelayedSubmissions(final DelayedSubmissionHandlerContext.ServiceLevel serviceLevel);

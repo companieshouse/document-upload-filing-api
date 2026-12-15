@@ -6,7 +6,7 @@ API users (including [document-upload-filing-web](https://github.com/companiesho
 
 > **NOTE** This service was forked from [efs-submission-api](https://github.com/companieshouse/efs-submission-api). Its API base path is `/document-upload-filing-api`; existing clients and scheduled callers must be updated because the previous path is no longer supported.
 
-The service integrates with a number of internal and external systems. This includes [FES](https://github.com/companieshouse/fes-control), [chs-notification-api](https://github.com/companieshouse/chs-notification-api) (via Kafka) 
+The service integrates with a number of internal and external systems. This includes FES status callbacks and [chs-notification-api](https://github.com/companieshouse/chs-notification-api) (via Kafka).
 ## Fees
 
 See this document for details and how to implement a change: [Upload a Document (EFS) Service - Fees](https://companieshouse.atlassian.net/wiki/spaces/S5/pages/5522260008/Upload+a+Document+EFS+Service+-+Fees).
@@ -23,8 +23,6 @@ To build document-upload-filing-api, you will need:
 * Internal Companies House core services
 
 You will also need a REST client (e.g. Postman or cURL) if you want to interact with any document-upload-filing-api service endpoints.
-
-Certain endpoints (e.g. POST /document-upload-filing-api/events/submit-files-to-fes) will not work correctly unless the relevant environment variables are configured.
 
 ## Building and Running Locally
 
@@ -47,11 +45,10 @@ Configuration
 -------------
 System properties for document-upload-filing-api are defined in `application.properties`. These are normally configured per environment.
 
-Certain form types will be sent by document-upload-filing-api to FES while other form types will be emailed to the relevant org unit. Properties relevant to either scenario are labelled accordingly.
+The service retains FES status callback handling. Submissions continue through their existing file scanning and notification workflows.
 
 | Variable                                     | Description                                                                                                                                 | Example                                        |Mandatory (always, email, FES, local)|
 ----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------|--------|
- BARCODE_SERVICE_URL                          | The barcode service URL (used to generate barcodes for applications sent to FES)                                                            | http://example.com                             |always
  FILE_TRANSFER_API_URL                        | The file transfer API URL (used to check the anti-virus status of uploaded PDF files)                                                       | http://example.com                             |FES
  FILE_TRANSFER_API_KEY                        | The file transfer API key                                                                                                                   | MYTRANSFERAPIKEY                               |FES
  MONGO_EFS_API_DB_NAME                        | The name of the collection responsible for storing EFS documents                                                                            | collection_name                                |always
@@ -75,15 +72,6 @@ Certain form types will be sent by document-upload-filing-api to FES while other
  FILE_BUCKET_NAME                             | The S3 bucket that uploaded PDF files will be stored                                                                                        | s3-bucket-name                                 |email
  AWS_ACCESS_KEY_ID                            | The access key ID of the AWS user that document-upload-filing-api will use when connecting to AWS                                        | MYAWSACCESSKEYID                               |local
  AWS_SECRET_ACCESS_KEY                        | The secret access key of the AWS user that document-upload-filing-api will use when connecting to AWS                                    | MYAWSSECRETACCESSKEY                           |local
- TIFF_BUCKET_NAME                             | The S3 bucket that converted TIFF files will be retrieved from                                                                              | s3-bucket-name                                 |FES
- FES_JDBC_URL                                 | A JDBC URL referring to a FES database                                                                                                      | fes-jdbc-url                                   |FES
- FES_JDBC_DRIVER_CLASS                        | The fully qualified class name of the driver that will be used to connect to FES                                                            | oracle.jdbc.OracleDriver                       |FES
- FES_JDBC_USERNAME                            | The username that will be used to connect to FES                                                                                            | username                                       |FES
- FES_JDBC_PASSWORD                            | The password that will be used to connect to FES                                                                                            | password                                       |FES
- CHIPS_JDBC_URL                               | A JDBC URL referring to a CHIPS database                                                                                                    | chips-jdbc-url                                 |FES
- CHIPS_JDBC_DRIVER_CLASS                      | The fully qualified class name of the driver that will be used to connect to CHIPS                                                          | oracle.jdbc.OracleDriver                       |FES
- CHIPS_JDBC_USERNAME                          | The username that will be used to connect to CHIPS                                                                                          | username                                       |FES
- CHIPS_JDBC_PASSWORD                          | The password that will be used to connect to CHIPS                                                                                          | password                                       |FES
  FILE_LINK_EXPIRY_IN_DAYS                     | The number of days after which email links to uploaded PDF files will expire                                                                | 7                                              |email
  INTERNAL_SCOTTISH_PARTNERSHIPS_EMAIL_ADDRESS | The email address that will be used for Scottish Partnership forms                                                                          | test_user@testing.com                          |always
  PLANNED_MAINTENANCE_START_TIME               | Datetime for start of out-of-service period (exclusive). Only applicable if the period end is also configured.<br>Allowed format: see Notes | 2 Dec 23 01:00 GMT<br>14 July 24 00:30 +01<br> |optional; requires End time (see below)
@@ -164,4 +152,3 @@ Application specific attributes | Value                                | Descrip
 ### Useful Links
 - [ECS service config dev repository](https://github.com/companieshouse/ecs-service-configs-dev)
 - [ECS service config production repository](https://github.com/companieshouse/ecs-service-configs-production)
-
