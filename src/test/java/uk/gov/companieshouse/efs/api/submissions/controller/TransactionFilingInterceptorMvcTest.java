@@ -17,23 +17,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import uk.gov.companieshouse.api.model.efs.submissions.SubmissionApi;
 import uk.gov.companieshouse.api.model.efs.submissions.SubmissionResponseApi;
 import uk.gov.companieshouse.api.model.efs.submissions.SubmissionStatus;
-import uk.gov.companieshouse.efs.api.interceptor.TransactionFilingWebConfiguration;
+import uk.gov.companieshouse.efs.api.interceptor.TransactionFilingInterceptor;
 import uk.gov.companieshouse.efs.api.submissions.model.Submission;
 import uk.gov.companieshouse.efs.api.submissions.repository.SubmissionRepository;
 import uk.gov.companieshouse.efs.api.submissions.service.SubmissionService;
 
-@SpringJUnitWebConfig(TransactionFilingWebConfigurationTest.WebConfig.class)
-class TransactionFilingWebConfigurationTest {
+@SpringJUnitWebConfig(TransactionFilingInterceptorMvcTest.WebConfig.class)
+class TransactionFilingInterceptorMvcTest {
 
     private static final String COLLECTION = "/transactions/transaction-123/document-upload-filings";
     private static final String FILING = COLLECTION + "/submission-123";
@@ -48,8 +49,7 @@ class TransactionFilingWebConfigurationTest {
 
     @Configuration
     @EnableWebMvc
-    @Import(TransactionFilingWebConfiguration.class)
-    static class WebConfig {
+    static class WebConfig implements WebMvcConfigurer {
         @Bean
         SubmissionService submissionService() {
             return mock(SubmissionService.class);
@@ -58,6 +58,18 @@ class TransactionFilingWebConfigurationTest {
         @Bean
         SubmissionRepository submissionRepository() {
             return mock(SubmissionRepository.class);
+        }
+
+        @Bean
+        WebMvcConfigurer filingInterceptorConfiguration(SubmissionRepository repository) {
+            return new WebMvcConfigurer() {
+                @Override
+                public void addInterceptors(InterceptorRegistry registry) {
+                    registry.addInterceptor(new TransactionFilingInterceptor(repository))
+                        .addPathPatterns("/transactions/*/document-upload-filings/*",
+                            "/transactions/*/document-upload-filings/*/**");
+                }
+            };
         }
 
         @Bean
