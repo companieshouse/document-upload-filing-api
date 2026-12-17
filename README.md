@@ -4,7 +4,7 @@ The Emergency Filing Service API is responsible for handling and processing EFS 
 
 API users (including [document-upload-filing-web](https://github.com/companieshouse/document-upload-filing-web)) interact with document-upload-filing-api by sending HTTP requests containing JSON to service endpoints. Service endpoints available in document-upload-filing-api as well as their expected request and response models are outlined in the [Swagger specification file](spec/swagger.json). 
 
-> **NOTE** Filing resources use `/transactions/{transactionId}/document-upload-filings`; reference and service endpoints retain the `/document-upload-filing-api` prefix. Existing filing clients must use the transaction routes. Filings created before transaction ownership was recorded cannot be accessed through these routes without an ownership migration.
+> **NOTE** This service was forked from [efs-submission-api](https://github.com/companieshouse/efs-submission-api). Filing resources are available at `/transactions/{transactionId}/document-upload-filings`; reference and service endpoints remain under `/document-upload-filing-api`. Clients must use the transaction routes for filing operations.
 
 The service integrates with a number of internal and external systems. This includes FES status callbacks and [chs-notification-api](https://github.com/companieshouse/chs-notification-api) (via Kafka).
 ## Fees
