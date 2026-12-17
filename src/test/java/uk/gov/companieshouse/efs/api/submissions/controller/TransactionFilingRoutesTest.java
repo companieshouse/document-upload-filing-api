@@ -1,7 +1,6 @@
 package uk.gov.companieshouse.efs.api.submissions.controller;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -97,9 +96,11 @@ class TransactionFilingRoutesTest {
         throws Exception {
         when(repository.read(SUBMISSION_ID)).thenReturn(
             Submission.builder().withId(SUBMISSION_ID).withTransactionId(TRANSACTION_ID).build());
-        var submission = new SubmissionApi();
-        submission.setStatus(SubmissionStatus.OPEN);
-        org.mockito.Mockito.lenient().when(service.readSubmission(anyString())).thenReturn(submission);
+        if (usesSubmissionRead(method, suffix)) {
+            var submission = new SubmissionApi();
+            submission.setStatus(SubmissionStatus.OPEN);
+            when(service.readSubmission(SUBMISSION_ID)).thenReturn(submission);
+        }
 
         var result = mockMvc.perform(request(method, ROOT + suffix, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -107,6 +108,13 @@ class TransactionFilingRoutesTest {
             .andReturn();
 
         assertNotEquals(404, result.getResponse().getStatus());
+    }
+
+    private boolean usesSubmissionRead(HttpMethod method, String suffix) {
+        return (method == HttpMethod.GET && (suffix.isEmpty() || suffix.equals("/payment")))
+            || (method == HttpMethod.PUT
+                && (suffix.equals("/form") || suffix.equals("/files") || suffix.equals("/pend")))
+            || (method == HttpMethod.PATCH && suffix.equals("/payment"));
     }
 
     @Test
