@@ -12,6 +12,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistration
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 
 import uk.gov.companieshouse.efs.api.interceptor.LoggingInterceptor;
+import uk.gov.companieshouse.efs.api.interceptor.TransactionInterceptor;
 import uk.gov.companieshouse.efs.api.interceptor.UserAuthenticationInterceptor;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,24 +24,28 @@ class EfsApiApplicationTests {
     @Mock
     private LoggingInterceptor loggingInterceptor;
     @Mock
+    private TransactionInterceptor transactionInterceptor;
+    @Mock
     private InterceptorRegistry registry;
     @Mock
     private InterceptorRegistration interceptorRegistration;
 
     @BeforeEach
     void setUp() {
-        testApp = new EfsApiApplication(userAuthInterceptor, loggingInterceptor);
+        testApp = new EfsApiApplication(userAuthInterceptor, loggingInterceptor, transactionInterceptor);
     }
 
     @Test
     void addInterceptors() {
         doReturn(interceptorRegistration).when(registry).addInterceptor(userAuthInterceptor);
         doReturn(interceptorRegistration).when(registry).addInterceptor(loggingInterceptor);
+        doReturn(interceptorRegistration).when(registry).addInterceptor(transactionInterceptor);
 
         testApp.addInterceptors(registry);
 
         verify(registry).addInterceptor(userAuthInterceptor);
         verify(interceptorRegistration).excludePathPatterns("/healthcheck");
+        verify(interceptorRegistration).addPathPatterns("/transactions/**");
     }
 
 }
