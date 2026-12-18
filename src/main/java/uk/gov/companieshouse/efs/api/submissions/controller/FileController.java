@@ -26,7 +26,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.logging.LoggerFactory;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/{id}/files")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}/files")
 public class FileController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -52,7 +52,7 @@ public class FileController {
      * @return          {@link ResponseEntity<SubmissionResponseApi>};
      */
     @PutMapping
-    public ResponseEntity<SubmissionResponseApi> uploadFile(@PathVariable String id,
+    public ResponseEntity<SubmissionResponseApi> uploadFile(@PathVariable("submissionId") String id,
                                                             @RequestBody @Valid @NotNull FileListApi files, BindingResult result) {
 
         if (result.hasErrors()) {

@@ -9,7 +9,7 @@ locals {
   docker_repo                = "document-upload-filing-api"
   kms_alias                  = "alias/${var.aws_profile}/environment-services-kms"
   lb_listener_rule_priority  = 46
-  lb_listener_paths          = ["/document-upload-filing-api/*", "/document-upload-filing-api/submissions/new", "/document-upload-filing-api/events", "/document-upload-filing-api/events*"]
+  lb_listener_paths          = ["/document-upload-filing-api/*", "/transactions/*/document-upload-filings", "/transactions/*/document-upload-filings/*"]
   healthcheck_path           = "/document-upload-filing-api/healthcheck" # healthcheck path for document-upload-filing-api
   healthcheck_matcher        = "200"
   vpc_name                   = local.stack_secrets["vpc_name"]

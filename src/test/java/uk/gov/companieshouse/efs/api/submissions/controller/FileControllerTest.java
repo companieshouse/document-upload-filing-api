@@ -35,7 +35,8 @@ import uk.gov.companieshouse.efs.api.submissions.service.exception.SubmissionNot
 class FileControllerTest {
 
     private static final String SUBMISSION_ID = "SUB-001";
-    private static final String ENDPOINT = "/document-upload-filing-api/submission/{id}/files";
+    private static final String TRANSACTION_ID = "transaction-123";
+    private static final String ENDPOINT = "/transactions/{transactionId}/document-upload-filings/{submissionId}/files";
     private static final String FORM_TYPE = "CC01";
 
     @Mock
@@ -75,7 +76,7 @@ class FileControllerTest {
             new FileApi("file-2", "report-final.pdf", 2048L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isOk());
@@ -87,7 +88,7 @@ class FileControllerTest {
             new FileApi("file-1", "<script>alert('xss')</script>.pdf", 1024L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())
@@ -100,7 +101,7 @@ class FileControllerTest {
             new FileApi("file-1", "file;DROP TABLE submissions;--.pdf", 1024L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())
@@ -114,7 +115,7 @@ class FileControllerTest {
             new FileApi("file-2", "malicious\"onload=\"alert.pdf", 2048L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())
@@ -133,7 +134,7 @@ class FileControllerTest {
         when(submissionService.updateSubmissionWithFileDetails(SUBMISSION_ID, fileList))
             .thenThrow(new SubmissionNotFoundException("Submission not found"));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isNotFound())
@@ -152,7 +153,7 @@ class FileControllerTest {
         when(submissionService.updateSubmissionWithFileDetails(SUBMISSION_ID, fileList))
             .thenThrow(new SubmissionIncorrectStateException("Submission in incorrect state"));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isConflict())
@@ -171,7 +172,7 @@ class FileControllerTest {
             new FileApi("file-2", "document2.pdf", 2048L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())
@@ -192,7 +193,7 @@ class FileControllerTest {
             new FileApi("file-1", "document.pdf", 1024L)
         ));
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isOk());
@@ -210,7 +211,7 @@ class FileControllerTest {
             .toList();
         final var fileList = new FileListApi(files);
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())
@@ -232,7 +233,7 @@ class FileControllerTest {
             .toList();
         final var fileList = new FileListApi(files);
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isOk());
@@ -249,7 +250,7 @@ class FileControllerTest {
             .toList();
         final var fileList = new FileListApi(files);
 
-        mockMvc.perform(put(ENDPOINT, SUBMISSION_ID)
+        mockMvc.perform(put(ENDPOINT, TRANSACTION_ID, SUBMISSION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(fileList)))
             .andExpect(status().isBadRequest())

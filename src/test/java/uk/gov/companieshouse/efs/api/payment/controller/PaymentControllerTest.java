@@ -52,7 +52,8 @@ import uk.gov.companieshouse.logging.Logger;
 class PaymentControllerTest {
     private static final String SUB_ID = "1234567890";
     private static final String COMPANY_NUMBER = "00000000";
-    private static final String PAYMENT_REQUEST_URL = "http://localhost:9999/document-upload-filing-api/submission";
+    private static final String PAYMENT_REQUEST_URL =
+        "http://localhost:9999/transactions/transaction-123/document-upload-filings";
     public static final String NOFORM = "NOFORM";
     public static final String NOCHARGE = "NOCHARGE";
     public static final String FORM = "FORM";
@@ -123,7 +124,7 @@ class PaymentControllerTest {
         when(formTemplateService.getFormTemplate(CHARGED)).thenReturn(formTemplate);
         when(paymentTemplateService.getPaymentTemplate(CHARGES, START_TIMESTAMP)).thenReturn(Optional.of(paymentTemplate));
         when(request.getRequestURL()).thenReturn(
-            new StringBuffer(PAYMENT_REQUEST_URL).append("/").append(SUB_ID).append("/"));
+            new StringBuffer(PAYMENT_REQUEST_URL).append("/").append(SUB_ID).append("/payment/"));
 
         //when
         final ResponseEntity<PaymentTemplate> response = paymentController.getPaymentDetails(SUB_ID, request);
@@ -131,8 +132,8 @@ class PaymentControllerTest {
         //then
         assertThat(response.getStatusCode(), is(HttpStatus.OK));
 
-        assertThat(paymentTemplate.getLinks().getSelf().toString(), is(PAYMENT_REQUEST_URL + "/" + SUB_ID));
-        assertThat(paymentTemplate.getLinks().getResource(), is(PAYMENT_REQUEST_URL));
+        assertThat(paymentTemplate.getLinks().getSelf().toString(), is(PAYMENT_REQUEST_URL + "/" + SUB_ID + "/payment"));
+        assertThat(paymentTemplate.getLinks().getResource(), is(PAYMENT_REQUEST_URL + "/" + SUB_ID));
         assertThat(paymentTemplate.getCompanyNumber(), is(COMPANY_NUMBER));
 
     }
@@ -282,7 +283,7 @@ class PaymentControllerTest {
         when(submissionService.readSubmission(SUB_ID)).thenReturn(submission);
         when(formTemplateService.getFormTemplate(CHARGED)).thenReturn(formTemplate);
         when(paymentTemplateService.getPaymentTemplate(CHARGES, START_TIMESTAMP)).thenReturn(Optional.of(paymentTemplate));
-        when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost:9999/document-upload-filing-api/submission{"));
+        when(request.getRequestURL()).thenReturn(new StringBuffer(PAYMENT_REQUEST_URL + "{"));
 
         //when
         final ResponseEntity<PaymentTemplate> response = paymentController.getPaymentDetails(SUB_ID, request);

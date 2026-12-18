@@ -45,7 +45,7 @@ import uk.gov.companieshouse.efs.api.submissions.service.exception.SubmissionNot
 import uk.gov.companieshouse.logging.Logger;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}")
 public class PaymentController {
     private static final ImmutableSet<SubmissionStatus> VALID_STATUSES =
         Sets.immutableEnumSet(SubmissionStatus.OPEN, SubmissionStatus.PAYMENT_REQUIRED);
@@ -79,8 +79,8 @@ public class PaymentController {
      * @param request the HTTP request
      * @return the payment template details
      */
-    @GetMapping(value = "{id}/payment", produces = {"application/json"})
-    public ResponseEntity<PaymentTemplate> getPaymentDetails(@PathVariable final String id,
+    @GetMapping(value = "/payment", produces = {"application/json"})
+    public ResponseEntity<PaymentTemplate> getPaymentDetails(@PathVariable("submissionId") final String id,
         final HttpServletRequest request) {
 
         logger.debug(MessageFormat.format("Fetching submission with id: {0}", id));
@@ -131,8 +131,8 @@ public class PaymentController {
      * @param request the HTTP request
      * @return the payment template details
      */
-    @PatchMapping(value = "{id}/payment", produces = {"application/json"})
-    public ResponseEntity<SubmissionResponseApi> patchPaymentSession(@PathVariable final String id, @RequestBody final PaymentClose paymentClose,
+    @PatchMapping(value = "/payment", produces = {"application/json"})
+    public ResponseEntity<SubmissionResponseApi> patchPaymentSession(@PathVariable("submissionId") final String id, @RequestBody final PaymentClose paymentClose,
         final HttpServletRequest request) {
 
         final Map<String, Object> debug = new HashMap<>();
@@ -216,8 +216,8 @@ public class PaymentController {
      * @param result          bindingResult
      * @return ResponseEntity&lt;SubmissionResponseApi&gt;
      */
-    @PutMapping("{id}/payment-sessions")
-    public ResponseEntity<SubmissionResponseApi> submitPaymentSessions(@PathVariable String id,
+    @PutMapping("/payment-sessions")
+    public ResponseEntity<SubmissionResponseApi> submitPaymentSessions(@PathVariable("submissionId") String id,
             @RequestBody @Valid @NotNull SessionListApi paymentSessions, BindingResult result) {
 
         if (result.hasErrors()) {
