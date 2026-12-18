@@ -10,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,15 +34,13 @@ public class NewSubmissionController {
     /**
      * Endpoint for new submission.
      *
-     * @param transactionId owning transaction ID
      * @param presenterApi  presenter details
      * @param result        bindingResult
      * @return              ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PostMapping
-    public ResponseEntity<SubmissionResponseApi> newSubmission(@PathVariable("transactionId") String transactionId,
-                                                               @RequestBody @Valid @NotNull PresenterApi presenterApi,
-                                                               BindingResult result) {
+    public ResponseEntity<SubmissionResponseApi> newSubmission(
+        @RequestBody @Valid @NotNull PresenterApi presenterApi, BindingResult result) {
 
         if (result.hasErrors()) {
             Map<String, Object> debug = new HashMap<>();
@@ -55,7 +52,7 @@ public class NewSubmissionController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
 
-        SubmissionResponseApi id = this.submissionService.createSubmission(transactionId, presenterApi);
+        SubmissionResponseApi id = this.submissionService.createSubmission(presenterApi);
 
         return new ResponseEntity<>(id, HttpStatus.CREATED);
     }

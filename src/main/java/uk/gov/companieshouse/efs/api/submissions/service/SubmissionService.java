@@ -16,7 +16,7 @@ public interface SubmissionService {
 
     SubmissionApi readSubmission(String id);
 
-    SubmissionResponseApi createSubmission(String transactionId, PresenterApi presenterApi);
+    SubmissionResponseApi createSubmission(PresenterApi presenterApi);
 
     SubmissionResponseApi updateSubmissionWithCompany(String id, CompanyApi companyApi);
 

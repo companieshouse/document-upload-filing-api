@@ -19,8 +19,6 @@ public class Submission {
 
     @Id
     private String id;
-    @Field("transaction_id")
-    private String transactionId;
     @Field("confirmation_reference")
     private String confirmationReference;
     @Field("created_at")
@@ -49,10 +47,6 @@ public class Submission {
 
     public String getId() {
         return id;
-    }
-
-    public String getTransactionId() {
-        return transactionId;
     }
 
     public String getConfirmationReference() {
@@ -110,7 +104,6 @@ public class Submission {
     public static Builder builder(Submission copy) {
 
         return new Builder().withId(copy.getId())
-                .withTransactionId(copy.getTransactionId())
                 .withConfirmationReference(copy.getConfirmationReference())
                 .withCreatedAt(copy.getCreatedAt())
                 .withSubmittedAt(copy.getSubmittedAt())
@@ -134,11 +127,6 @@ public class Submission {
 
         public Submission.Builder withId(String id) {
             buildSteps.add(data -> data.id = id);
-            return this;
-        }
-
-        public Submission.Builder withTransactionId(String transactionId) {
-            buildSteps.add(data -> data.transactionId = transactionId);
             return this;
         }
 
@@ -220,7 +208,7 @@ public class Submission {
             return false;
         }
         final Submission that = (Submission) o;
-        return Objects.equals(getId(), that.getId()) && Objects.equals(getTransactionId(), that.getTransactionId()) && Objects
+        return Objects.equals(getId(), that.getId()) && Objects
             .equals(getConfirmationReference(), that.getConfirmationReference()) && Objects
             .equals(getCreatedAt(), that.getCreatedAt()) && Objects.equals(getSubmittedAt(), that.getSubmittedAt())
             && Objects.equals(getLastModifiedAt(), that.getLastModifiedAt()) && Objects
@@ -234,7 +222,7 @@ public class Submission {
 
     @Override
     public int hashCode() {
-        return Objects.hash(getId(), getTransactionId(), getConfirmationReference(), getCreatedAt(), getSubmittedAt(), getLastModifiedAt(),
+        return Objects.hash(getId(), getConfirmationReference(), getCreatedAt(), getSubmittedAt(), getLastModifiedAt(),
             getCompany(), getPresenter(), getStatus(), getPaymentSessions(), getFormDetails(), getChipsRejectReasons(),
             getConfirmAuthorised(), getFeeOnSubmission());
     }
