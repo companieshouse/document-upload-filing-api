@@ -19,7 +19,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.logging.LoggerFactory;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/{id}/confirmAuthorised")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}/confirmAuthorised")
 public class ConfirmAuthorisedController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -39,7 +39,7 @@ public class ConfirmAuthorisedController {
      * @return                  ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PutMapping
-    public ResponseEntity<SubmissionResponseApi> submitAuthorised(@PathVariable String id,
+    public ResponseEntity<SubmissionResponseApi> submitAuthorised(@PathVariable("submissionId") String id,
         @RequestBody ConfirmAuthorisedApi confirmAuthorised, BindingResult result) {
 
         if (result.hasErrors()) {

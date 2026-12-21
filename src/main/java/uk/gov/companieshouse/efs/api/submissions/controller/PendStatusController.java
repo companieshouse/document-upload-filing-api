@@ -16,7 +16,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.logging.LoggerFactory;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submission/")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings/{submissionId}")
 public class PendStatusController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -30,8 +30,8 @@ public class PendStatusController {
         this.submissionService = submissionService;
     }
 
-    @PutMapping("{id}/pend")
-    public ResponseEntity<SubmissionResponseApi> submitPendingPaymentStatus(@PathVariable final String id) {
+    @PutMapping("/pend")
+    public ResponseEntity<SubmissionResponseApi> submitPendingPaymentStatus(@PathVariable("submissionId") final String id) {
 
         final SubmissionApi submission = submissionService.readSubmission(id);
 
