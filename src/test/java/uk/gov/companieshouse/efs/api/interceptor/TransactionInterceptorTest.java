@@ -44,6 +44,7 @@ import uk.gov.companieshouse.api.error.ApiErrorResponseException;
 import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.efs.api.EfsApiApplication;
+import uk.gov.companieshouse.efs.api.sdk.ApiClientService;
 import uk.gov.companieshouse.efs.api.transactions.service.TransactionService;
 import uk.gov.companieshouse.environment.exception.EnvironmentVariableException;
 import uk.gov.companieshouse.logging.Logger;
@@ -81,12 +82,13 @@ class TransactionInterceptorTest {
     void suppliesOriginalTransactionToController(final String path) throws Exception {
         when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenReturn(transaction);
 
-        mvc.perform(get(path).header(PASSTHROUGH_HEADER, PASSTHROUGH))
+        mvc.perform(get(path).header(PASSTHROUGH_HEADER, PASSTHROUGH).header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().isOk())
             .andExpect(content().string(PROCESSED));
 
         verify(service).getTransaction(TRANSACTION_ID, PASSTHROUGH);
-        verifyNoInteractions(logger);
+        verify(logger).infoContext(REQUEST_ID, "Transaction retrieved successfully",
+            Map.of("transaction_id", TRANSACTION_ID));
     }
 
     @ParameterizedTest
@@ -113,7 +115,9 @@ class TransactionInterceptorTest {
 
     @Test
     void rejectsMalformedPassthroughWithoutLoggingHeader() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, "not-json")).thenCallRealMethod();
+        var realService = new TransactionService(new ApiClientService());
+        when(service.getTransaction(TRANSACTION_ID, "not-json"))
+            .thenAnswer(invocation -> realService.getTransaction(TRANSACTION_ID, "not-json"));
 
         mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, "not-json").header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().isUnauthorized()).andExpect(content().string(""));

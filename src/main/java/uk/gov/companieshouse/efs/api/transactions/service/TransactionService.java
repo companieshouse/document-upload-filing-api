@@ -3,10 +3,10 @@ package uk.gov.companieshouse.efs.api.transactions.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import java.io.IOException;
 import org.springframework.stereotype.Service;
-import uk.gov.companieshouse.api.InternalApiClient;
+import uk.gov.companieshouse.api.ApiClient;
 import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
-import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
+import uk.gov.companieshouse.efs.api.sdk.ApiClientService;
 
 /**
  * Retrieves transactions from the Transactions API using the caller's ERIC passthrough context.
@@ -14,12 +14,14 @@ import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 @Service
 public class TransactionService {
     private static final String TRANSACTIONS_URI = "/transactions/";
+    private final ApiClientService apiClientService;
+
+    public TransactionService(final ApiClientService apiClientService) {
+        this.apiClientService = apiClientService;
+    }
 
     /**
-     * Retrieves a transaction.
-     *
-     * <p>The private SDK's {@code privateTransaction()} handler only accepts {@code /private/transactions/**},
-     * so the {@code transactions()} handler is used for {@code GET /transactions/{transaction_id}}.</p>
+     * Retrieves a transaction using the public SDK's {@code GET /transactions/{transaction_id}} endpoint.
      *
      * @param transactionId the transaction ID, which must be a single URI path segment
      * @param passthrough the ERIC passthrough header value forwarded to the Transactions API
@@ -29,9 +31,9 @@ public class TransactionService {
      */
     public Transaction getTransaction(final String transactionId, final String passthrough)
         throws IOException, URIValidationException {
-        InternalApiClient client;
+        ApiClient client;
         try {
-            client = ApiSdkManager.getPrivateSDK(passthrough);
+            client = apiClientService.getApiClient(passthrough);
         } catch (JsonProcessingException ex) {
             throw new InvalidPassthroughException(ex);
         }

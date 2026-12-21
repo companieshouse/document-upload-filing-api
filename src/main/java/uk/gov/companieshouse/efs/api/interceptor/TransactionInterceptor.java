@@ -36,7 +36,7 @@ import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
  * request attribute. Otherwise, the request is rejected with 400, 401, 403, 404 or 500 and the
  * controller is not invoked.</p>
  */
-@Component
+@Component("documentUploadTransactionInterceptor")
 public class TransactionInterceptor implements HandlerInterceptor {
     public static final String TRANSACTION_ATTRIBUTE = "transaction";
 
@@ -94,6 +94,7 @@ public class TransactionInterceptor implements HandlerInterceptor {
                     "Empty transaction response", null));
             }
             request.setAttribute(TRANSACTION_ATTRIBUTE, transaction);
+            logger.infoContext(requestId, "Transaction retrieved successfully", Map.of(TRANSACTION_ID, transactionId));
             return true;
         } catch (InvalidPassthroughException ex) {
             return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED,
