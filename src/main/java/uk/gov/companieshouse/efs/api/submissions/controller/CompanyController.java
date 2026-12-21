@@ -24,7 +24,7 @@ import uk.gov.companieshouse.logging.LoggerFactory;
  * Add or updates company information on the application.
  */
 @RestController
-@RequestMapping(value = "/document-upload-filing-api/submission/{id}/company", produces = {"application/json"},
+@RequestMapping(value = "/transactions/{transactionId}/document-upload-filings/{submissionId}/company", produces = {"application/json"},
         consumes = {"application/json"})
 public class CompanyController {
 
@@ -45,7 +45,7 @@ public class CompanyController {
      * @return          ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PutMapping
-    public ResponseEntity<SubmissionResponseApi> submitCompany(@PathVariable final String id,
+    public ResponseEntity<SubmissionResponseApi> submitCompany(@PathVariable("submissionId") final String id,
                                                                @RequestBody @Valid @NotNull final CompanyApi company, final BindingResult result) {
         if (result.hasErrors()) {
             LOGGER.info("Company details are invalid: %s".formatted(result.getAllErrors().stream()

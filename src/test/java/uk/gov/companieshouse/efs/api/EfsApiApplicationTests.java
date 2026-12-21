@@ -36,7 +36,6 @@ class EfsApiApplicationTests {
     void addInterceptors() {
         doReturn(interceptorRegistration).when(registry).addInterceptor(userAuthInterceptor);
         doReturn(interceptorRegistration).when(registry).addInterceptor(loggingInterceptor);
-
         testApp.addInterceptors(registry);
 
         verify(registry).addInterceptor(userAuthInterceptor);

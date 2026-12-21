@@ -20,7 +20,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.logging.LoggerFactory;
 
 @RestController
-@RequestMapping("/document-upload-filing-api/submissions/new")
+@RequestMapping("/transactions/{transactionId}/document-upload-filings")
 public class NewSubmissionController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("efs-submission-api");
@@ -39,8 +39,8 @@ public class NewSubmissionController {
      * @return              ResponseEntity&lt;SubmissionResponseApi&gt;
      */
     @PostMapping
-    public ResponseEntity<SubmissionResponseApi> newSubmission(@RequestBody @Valid @NotNull PresenterApi presenterApi,
-                                                               BindingResult result) {
+    public ResponseEntity<SubmissionResponseApi> newSubmission(
+        @RequestBody @Valid @NotNull PresenterApi presenterApi, BindingResult result) {
 
         if (result.hasErrors()) {
             Map<String, Object> debug = new HashMap<>();
