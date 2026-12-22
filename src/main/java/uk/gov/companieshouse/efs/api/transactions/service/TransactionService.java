@@ -1,12 +1,14 @@
 package uk.gov.companieshouse.efs.api.transactions.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import java.io.IOException;
 import org.springframework.stereotype.Service;
-import uk.gov.companieshouse.api.ApiClient;
+import uk.gov.companieshouse.api.error.ApiErrorResponseException;
 import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
-import uk.gov.companieshouse.efs.api.sdk.ApiClientService;
+import uk.gov.companieshouse.efs.api.sdk.ApiClientProvider;
+import uk.gov.companieshouse.efs.api.sdk.InvalidPassthroughException;
+import uk.gov.companieshouse.efs.api.transactions.service.TransactionRetrievalException.Reason;
+import uk.gov.companieshouse.environment.exception.EnvironmentVariableException;
 
 /**
  * Retrieves transactions from the Transactions API using the caller's ERIC passthrough context.
@@ -14,38 +16,35 @@ import uk.gov.companieshouse.efs.api.sdk.ApiClientService;
 @Service
 public class TransactionService {
     private static final String TRANSACTIONS_URI = "/transactions/";
-    private final ApiClientService apiClientService;
+    private final ApiClientProvider provider;
 
-    public TransactionService(final ApiClientService apiClientService) {
-        this.apiClientService = apiClientService;
+    public TransactionService(final ApiClientProvider provider) {
+        this.provider = provider;
     }
 
     /**
      * Retrieves a transaction using the public SDK's {@code GET /transactions/{transaction_id}} endpoint.
      *
      * @param transactionId the transaction ID, which must be a single URI path segment
-     * @param passthrough the ERIC passthrough header value forwarded to the Transactions API
-     * @return the transaction, or {@code null} if the response contained no data
-     * @throws IOException if the SDK client cannot be created or the Transactions API request fails
-     * @throws URIValidationException if the SDK rejects the request URI
+     * @return the non-null transaction
+     * @throws InvalidPassthroughException if caller credentials are missing or malformed
+     * @throws TransactionRetrievalException if lookup fails or the response contains no transaction
      */
-    public Transaction getTransaction(final String transactionId, final String passthrough)
-        throws IOException, URIValidationException {
-        ApiClient client;
+    public Transaction getTransaction(final String transactionId)
+        throws InvalidPassthroughException, TransactionRetrievalException {
         try {
-            client = apiClientService.getApiClient(passthrough);
-        } catch (JsonProcessingException ex) {
-            throw new InvalidPassthroughException(ex);
-        }
-        return client.transactions().get(TRANSACTIONS_URI + transactionId).execute().getData();
-    }
-
-    /** Distinguishes caller header decoding failures from downstream response parsing failures. */
-    public static final class InvalidPassthroughException extends IOException {
-        private static final long serialVersionUID = 1L;
-
-        private InvalidPassthroughException(final JsonProcessingException cause) {
-            super("Invalid ERIC passthrough header", cause);
+            var response = provider.getApiClient().transactions().get(TRANSACTIONS_URI + transactionId).execute();
+            Transaction transaction = response == null ? null : response.getData();
+            if (transaction == null) {
+                throw TransactionRetrievalException.of(Reason.EMPTY, null);
+            }
+            return transaction;
+        } catch (ApiErrorResponseException ex) {
+            throw TransactionRetrievalException.downstream(ex.getStatusCode(), ex);
+        } catch (URIValidationException ex) {
+            throw TransactionRetrievalException.of(Reason.INVALID_URI, ex);
+        } catch (IOException | EnvironmentVariableException ex) {
+            throw TransactionRetrievalException.of(Reason.LOOKUP, ex);
         }
     }
 }

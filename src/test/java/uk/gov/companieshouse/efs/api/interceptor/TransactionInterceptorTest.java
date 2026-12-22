@@ -18,11 +18,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.google.api.client.http.HttpHeaders;
-import com.google.api.client.http.HttpResponseException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +27,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,16 +39,16 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import uk.gov.companieshouse.api.error.ApiErrorResponseException;
-import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.efs.api.EfsApiApplication;
-import uk.gov.companieshouse.efs.api.sdk.ApiClientService;
+import uk.gov.companieshouse.efs.api.sdk.ApiClientProvider;
+import uk.gov.companieshouse.efs.api.transactions.service.TransactionRetrievalException;
+import uk.gov.companieshouse.efs.api.transactions.service.TransactionRetrievalException.Reason;
 import uk.gov.companieshouse.efs.api.transactions.service.TransactionService;
-import uk.gov.companieshouse.environment.exception.EnvironmentVariableException;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 
+@SpringJUnitWebConfig(ApiClientProvider.class)
 class TransactionInterceptorTest {
     private static final String PASSTHROUGH_HEADER = ApiSdkManager.getEricPassthroughTokenHeader();
     private static final String REQUEST_ID_HEADER = ApiSdkManager.getXRequestIdHeader();
@@ -62,10 +61,17 @@ class TransactionInterceptorTest {
     private final TransactionService service = mock(TransactionService.class);
     private final UserAuthenticationInterceptor auth = mock(UserAuthenticationInterceptor.class);
     private final Logger logger = mock(Logger.class);
-    private final TransactionInterceptor interceptor = new TransactionInterceptor(service, logger);
+    private final ApiClientProvider provider;
+    private final TransactionInterceptor interceptor;
     private final Transaction transaction = new Transaction();
     private final TestController controller = new TestController();
     private MockMvc mvc;
+
+    @Autowired
+    TransactionInterceptorTest(final ApiClientProvider provider) {
+        this.provider = provider;
+        this.interceptor = new TransactionInterceptor(service, provider, logger);
+    }
 
     @BeforeEach
     void setUp() {
@@ -80,13 +86,13 @@ class TransactionInterceptorTest {
     @ParameterizedTest
     @ValueSource(strings = {PATH, "/transactions/" + TRANSACTION_ID + "/files"})
     void suppliesOriginalTransactionToController(final String path) throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenReturn(transaction);
+        when(service.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
 
         mvc.perform(get(path).header(PASSTHROUGH_HEADER, PASSTHROUGH).header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().isOk())
             .andExpect(content().string(PROCESSED));
 
-        verify(service).getTransaction(TRANSACTION_ID, PASSTHROUGH);
+        verify(service).getTransaction(TRANSACTION_ID);
         verify(logger).infoContext(REQUEST_ID, "Transaction retrieved successfully",
             Map.of("transaction_id", TRANSACTION_ID));
     }
@@ -115,9 +121,9 @@ class TransactionInterceptorTest {
 
     @Test
     void rejectsMalformedPassthroughWithoutLoggingHeader() throws Exception {
-        var realService = new TransactionService(new ApiClientService());
-        when(service.getTransaction(TRANSACTION_ID, "not-json"))
-            .thenAnswer(invocation -> realService.getTransaction(TRANSACTION_ID, "not-json"));
+        var realService = new TransactionService(provider);
+        when(service.getTransaction(TRANSACTION_ID))
+            .thenAnswer(invocation -> realService.getTransaction(TRANSACTION_ID));
 
         mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, "not-json").header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().isUnauthorized()).andExpect(content().string(""));
@@ -125,10 +131,15 @@ class TransactionInterceptorTest {
         verify(logger).infoContext(REQUEST_ID, "Invalid ERIC passthrough header", logData(401));
     }
 
-    @Test
-    void omitsInvalidIdWhenPassthroughIsMissing() throws Exception {
-        mvc.perform(get("/transactions/invalid@id/submission").header(REQUEST_ID_HEADER, REQUEST_ID))
-            .andExpect(status().isUnauthorized());
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void omitsInvalidIdWhenPassthroughIsMissing(final String header) throws Exception {
+        var request = get("/transactions/invalid@id/submission").header(REQUEST_ID_HEADER, REQUEST_ID);
+        if (header != null) {
+            request.header(PASSTHROUGH_HEADER, header);
+        }
+        mvc.perform(request).andExpect(status().isUnauthorized());
 
         verify(logger).infoContext(eq(REQUEST_ID), anyString(), eq(Map.of("status", 401)));
         verifyNoInteractions(service);
@@ -169,8 +180,8 @@ class TransactionInterceptorTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "a/b", ".", "..", "a?b", "a#b", "a b"})
-    void rejectsInvalidTransactionIdBeforeLookup(final String transactionId) throws Exception {
-        var request = new MockHttpServletRequest();
+    void rejectsInvalidTransactionIdBeforeLookup(final String transactionId,
+        @Autowired final MockHttpServletRequest request) throws Exception {
         request.addHeader(PASSTHROUGH_HEADER, PASSTHROUGH);
         if (transactionId != null) {
             request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,
@@ -188,7 +199,7 @@ class TransactionInterceptorTest {
     @ParameterizedTest
     @CsvSource({"400,400", "401,401", "403,403", "404,404"})
     void preservesDownstreamClientErrors(final int downstream, final int expected) throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenThrow(apiError(downstream));
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(apiError(downstream));
 
         performRejected(expected);
 
@@ -197,28 +208,30 @@ class TransactionInterceptorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {500, 502, 503})
-    void mapsDownstreamServerErrorsTo500(final int downstream) throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenThrow(apiError(downstream));
+    @ValueSource(ints = {429, 500, 502, 503})
+    void mapsOtherDownstreamErrorsTo500(final int downstream) throws Exception {
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(apiError(downstream));
 
         performRejected(500);
 
         verify(logger).errorContext(eq(REQUEST_ID), eq("Transactions API returned an error"),
-            isA(ApiErrorResponseException.class), eq(downstreamLogData(500, downstream)));
+            isA(TransactionRetrievalException.class), eq(downstreamLogData(500, downstream)));
     }
 
     @Test
     void rejectsEmptyTransaction() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenReturn(null);
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(TransactionRetrievalException.of(Reason.EMPTY, null));
 
         performRejected(500);
 
-        verify(logger).errorContext(eq(REQUEST_ID), anyString(), isNull(), eq(logData(500)));
+        verify(logger).errorContext(eq(REQUEST_ID), eq("Empty transaction response"),
+            isA(TransactionRetrievalException.class), eq(logData(500)));
     }
 
     @Test
     void mapsSdkUriFailureTo400() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenThrow(URIValidationException.class);
+        when(service.getTransaction(TRANSACTION_ID))
+            .thenThrow(TransactionRetrievalException.of(Reason.INVALID_URI, null));
 
         performRejected(400);
 
@@ -226,22 +239,12 @@ class TransactionInterceptorTest {
     }
 
     @Test
-    void mapsIoFailureTo500() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH)).thenThrow(IOException.class);
+    void mapsLookupFailureTo500() throws Exception {
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(TransactionRetrievalException.of(Reason.LOOKUP, null));
 
         performRejected(500);
 
-        verify(logger).errorContext(eq(REQUEST_ID), anyString(), isA(IOException.class), eq(logData(500)));
-    }
-
-    @Test
-    void mapsMissingSdkConfigurationTo500() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID, PASSTHROUGH))
-            .thenThrow(new EnvironmentVariableException("API_URL"));
-
-        performRejected(500);
-
-        verify(logger).errorContext(eq(REQUEST_ID), anyString(), isA(EnvironmentVariableException.class),
+        verify(logger).errorContext(eq(REQUEST_ID), anyString(), isA(TransactionRetrievalException.class),
             eq(logData(500)));
     }
 
@@ -249,7 +252,7 @@ class TransactionInterceptorTest {
         mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, PASSTHROUGH).header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().is(expected))
             .andExpect(content().string(""));
-        verify(service).getTransaction(TRANSACTION_ID, PASSTHROUGH);
+        verify(service).getTransaction(TRANSACTION_ID);
     }
 
     private static Map<String, Object> logData(final int status) {
@@ -260,9 +263,8 @@ class TransactionInterceptorTest {
         return Map.of("status", status, "transaction_id", TRANSACTION_ID, "downstream_status", downstream);
     }
 
-    private static ApiErrorResponseException apiError(final int status) {
-        return ApiErrorResponseException.fromHttpResponseException(
-            new HttpResponseException.Builder(status, null, new HttpHeaders()).build());
+    private static TransactionRetrievalException apiError(final int status) {
+        return TransactionRetrievalException.downstream(status, new IllegalStateException());
     }
 
     private HandlerMethod handlerMethod() throws NoSuchMethodException {

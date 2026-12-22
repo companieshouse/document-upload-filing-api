@@ -8,7 +8,6 @@ import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -16,16 +15,14 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
-import uk.gov.companieshouse.api.error.ApiErrorResponseException;
-import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
+import uk.gov.companieshouse.efs.api.sdk.ApiClientProvider;
+import uk.gov.companieshouse.efs.api.sdk.InvalidPassthroughException;
+import uk.gov.companieshouse.efs.api.transactions.service.TransactionRetrievalException;
 import uk.gov.companieshouse.efs.api.transactions.service.TransactionService;
-import uk.gov.companieshouse.efs.api.transactions.service.TransactionService.InvalidPassthroughException;
-import uk.gov.companieshouse.environment.exception.EnvironmentVariableException;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 
@@ -50,16 +47,20 @@ public class TransactionInterceptor implements HandlerInterceptor {
     private static final Pattern PATH_SEGMENT = Pattern.compile("(?!\\.{1,2}$)[A-Za-z0-9._~-]+");
 
     private final TransactionService transactionService;
+    private final ApiClientProvider provider;
     private final Logger logger;
 
     /**
      * Constructor for TransactionInterceptor.
      *
      * @param transactionService retrieves transactions from the Transactions API
+     * @param provider checks caller credentials before transaction ID validation
      * @param logger the configured logger
      */
-    public TransactionInterceptor(final TransactionService transactionService, final Logger logger) {
+    public TransactionInterceptor(final TransactionService transactionService, final ApiClientProvider provider,
+        final Logger logger) {
         this.transactionService = transactionService;
+        this.provider = provider;
         this.logger = logger;
     }
 
@@ -71,45 +72,31 @@ public class TransactionInterceptor implements HandlerInterceptor {
             return true;
         }
         String requestId = request.getHeader(ApiSdkManager.getXRequestIdHeader());
-        String passthrough = request.getHeader(ApiSdkManager.getEricPassthroughTokenHeader());
         String transactionId = getTransactionId(request);
 
-        if (!StringUtils.hasText(passthrough)) {
-            return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED,
-                "Missing ERIC passthrough header", null));
-        }
-        if (!PATH_SEGMENT.matcher(transactionId).matches()) {
-            return reject(response, new Failure(requestId, transactionId, SC_BAD_REQUEST,
-                "Missing or invalid transaction ID", null));
-        }
-        return retrieveTransaction(request, response, requestId, transactionId, passthrough);
-    }
-
-    private boolean retrieveTransaction(final HttpServletRequest request, final HttpServletResponse response,
-        final String requestId, final String transactionId, final String passthrough) {
         try {
-            Transaction transaction = transactionService.getTransaction(transactionId, passthrough);
-            if (transaction == null) {
-                return reject(response, new Failure(requestId, transactionId, SC_INTERNAL_SERVER_ERROR,
-                    "Empty transaction response", null));
+            // Check credentials before the transaction ID so a missing header is always reported as 401, even
+            // when the ID is also invalid. transactionService.getTransaction(..) re-validates presence via the
+            // provider before creating a client; that second check is intentional defence-in-depth and is cheap.
+            provider.validatePresence();
+            if (!PATH_SEGMENT.matcher(transactionId).matches()) {
+                return reject(response, new Failure(requestId, transactionId, SC_BAD_REQUEST,
+                    "Missing or invalid transaction ID", null));
             }
+            Transaction transaction = transactionService.getTransaction(transactionId);
             request.setAttribute(TRANSACTION_ATTRIBUTE, transaction);
             logger.infoContext(requestId, "Transaction retrieved successfully", Map.of(TRANSACTION_ID, transactionId));
             return true;
         } catch (InvalidPassthroughException ex) {
-            return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED,
-                "Invalid ERIC passthrough header", ex));
-        } catch (ApiErrorResponseException ex) {
-            int downstreamStatus = ex.getStatusCode();
-            int status = PRESERVED_STATUSES.contains(downstreamStatus) ? downstreamStatus : SC_INTERNAL_SERVER_ERROR;
-            return reject(response, new Failure(requestId, transactionId, status,
-                "Transactions API returned an error", ex));
-        } catch (URIValidationException ex) {
-            return reject(response, new Failure(requestId, transactionId, SC_BAD_REQUEST,
-                "Invalid transaction URI", ex));
-        } catch (IOException | EnvironmentVariableException ex) {
-            return reject(response, new Failure(requestId, transactionId, SC_INTERNAL_SERVER_ERROR,
-                "Transaction lookup failed", ex));
+            return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED, ex.getMessage(), null));
+        } catch (TransactionRetrievalException ex) {
+            int status = switch (ex.getReason()) {
+                case INVALID_URI -> SC_BAD_REQUEST;
+                case DOWNSTREAM -> PRESERVED_STATUSES.contains(ex.getDownstreamStatus())
+                    ? ex.getDownstreamStatus() : SC_INTERNAL_SERVER_ERROR;
+                case EMPTY, LOOKUP -> SC_INTERNAL_SERVER_ERROR;
+            };
+            return reject(response, new Failure(requestId, transactionId, status, ex.getMessage(), ex));
         }
     }
 
@@ -127,8 +114,8 @@ public class TransactionInterceptor implements HandlerInterceptor {
         if (PATH_SEGMENT.matcher(failure.transactionId()).matches()) {
             data.put(TRANSACTION_ID, failure.transactionId());
         }
-        if (failure.cause() instanceof ApiErrorResponseException apiError) {
-            data.put("downstream_status", apiError.getStatusCode());
+        if (failure.cause() != null && failure.cause().getDownstreamStatus() != null) {
+            data.put("downstream_status", failure.cause().getDownstreamStatus());
         }
         if (failure.status() >= SC_INTERNAL_SERVER_ERROR) {
             logger.errorContext(failure.requestId(), failure.reason(), failure.cause(), data);
@@ -139,6 +126,7 @@ public class TransactionInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    private record Failure(String requestId, String transactionId, int status, String reason, Exception cause) {
+    private record Failure(String requestId, String transactionId, int status, String reason,
+                           TransactionRetrievalException cause) {
     }
 }
