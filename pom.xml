@@ -260,6 +260,10 @@
             <artifactId>jackson-dataformat-csv</artifactId>
             <version>${jackson.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
         <!-- update from version in transient dependency of tools.jackson.dataformat -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
