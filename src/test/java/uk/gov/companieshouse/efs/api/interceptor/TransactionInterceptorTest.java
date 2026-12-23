@@ -8,11 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isA;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -20,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,12 +120,51 @@ class TransactionInterceptorTest {
     }
 
     @Test
-    void rejectsMalformedPassthroughWithoutLoggingHeader() throws Exception {
+    void usesExistingRequestAttributeInPreferenceToHeader() throws Exception {
+        when(service.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
+
+        mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, PASSTHROUGH).header(REQUEST_ID_HEADER, "incoming")
+                .requestAttr(REQUEST_ID_HEADER, REQUEST_ID))
+                .andExpect(status().isOk());
+
+        verify(logger).infoContext(eq(REQUEST_ID), anyString(), eq(Map.of("transaction_id", TRANSACTION_ID)));
+    }
+
+    @Test
+    void usesHeaderWhenRequestAttributeIsBlank() throws Exception {
+        when(service.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
+
+        var result = mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, PASSTHROUGH)
+                .header(REQUEST_ID_HEADER, REQUEST_ID).requestAttr(REQUEST_ID_HEADER, " "))
+                .andExpect(status().isOk()).andReturn();
+
+        assertEquals(REQUEST_ID, result.getRequest().getAttribute(REQUEST_ID_HEADER));
+        verify(logger).infoContext(eq(REQUEST_ID), anyString(), eq(Map.of("transaction_id", TRANSACTION_ID)));
+    }
+
+    @Test
+    void usesGeneratedRequestIdOnFailure() throws Exception {
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(apiError(503));
+
+        var result = mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, PASSTHROUGH))
+                .andExpect(status().isInternalServerError())
+                .andReturn();
+
+        assertNull(result.getRequest().getAttribute(TransactionInterceptor.TRANSACTION_ATTRIBUTE));
+        String requestId = (String) result.getRequest().getAttribute(REQUEST_ID_HEADER);
+        assertFalse(requestId.isBlank());
+        verify(logger).errorContext(requestId, "Transactions API returned an error", null, downstreamErrorData(503));
+        verifyNoMoreInteractions(logger);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-json", "null", "{}", "{\"access_token\":\" \"}"})
+    void rejectsMalformedPassthroughWithoutLoggingHeader(final String passthrough) throws Exception {
         var realService = new TransactionService(provider);
         when(service.getTransaction(TRANSACTION_ID))
             .thenAnswer(invocation -> realService.getTransaction(TRANSACTION_ID));
 
-        mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, "not-json").header(REQUEST_ID_HEADER, REQUEST_ID))
+        mvc.perform(get(PATH).header(PASSTHROUGH_HEADER, passthrough).header(REQUEST_ID_HEADER, REQUEST_ID))
             .andExpect(status().isUnauthorized()).andExpect(content().string(""));
 
         verify(logger).infoContext(REQUEST_ID, "Invalid ERIC passthrough header", logData(401));
@@ -192,7 +231,7 @@ class TransactionInterceptorTest {
         assertFalse(interceptor.preHandle(request, response, handlerMethod()));
         assertEquals(400, response.getStatus());
         assertNull(request.getAttribute(TransactionInterceptor.TRANSACTION_ATTRIBUTE));
-        verify(logger).infoContext(isNull(), anyString(), eq(Map.of("status", 400)));
+        verify(logger).infoContext(anyString(), anyString(), eq(Map.of("status", 400)));
         verifyNoInteractions(service);
     }
 
@@ -204,7 +243,7 @@ class TransactionInterceptorTest {
         performRejected(expected);
 
         verify(logger).infoContext(REQUEST_ID, "Transactions API returned an error",
-            downstreamLogData(expected, downstream));
+            Map.of("status", expected, "transaction_id", TRANSACTION_ID, "downstream_status", downstream));
     }
 
     @ParameterizedTest
@@ -214,8 +253,9 @@ class TransactionInterceptorTest {
 
         performRejected(500);
 
-        verify(logger).errorContext(eq(REQUEST_ID), eq("Transactions API returned an error"),
-            isA(TransactionRetrievalException.class), eq(downstreamLogData(500, downstream)));
+        verify(logger).errorContext(REQUEST_ID, "Transactions API returned an error", null,
+            downstreamErrorData(downstream));
+        verifyNoMoreInteractions(logger);
     }
 
     @Test
@@ -224,8 +264,7 @@ class TransactionInterceptorTest {
 
         performRejected(500);
 
-        verify(logger).errorContext(eq(REQUEST_ID), eq("Empty transaction response"),
-            isA(TransactionRetrievalException.class), eq(logData(500)));
+        verify(logger).errorContext(REQUEST_ID, "Empty transaction response", null, logData(500));
     }
 
     @Test
@@ -239,13 +278,15 @@ class TransactionInterceptorTest {
     }
 
     @Test
-    void mapsLookupFailureTo500() throws Exception {
-        when(service.getTransaction(TRANSACTION_ID)).thenThrow(TransactionRetrievalException.of(Reason.LOOKUP, null));
+    void mapsLookupFailureTo500AndLogsOnlyTheCauseType() throws Exception {
+        var cause = new IOException("Private connection detail");
+        when(service.getTransaction(TRANSACTION_ID)).thenThrow(TransactionRetrievalException.of(Reason.LOOKUP, cause));
 
         performRejected(500);
 
-        verify(logger).errorContext(eq(REQUEST_ID), anyString(), isA(TransactionRetrievalException.class),
-            eq(logData(500)));
+        verify(logger).errorContext(REQUEST_ID, "Transaction lookup failed", null,
+            Map.of("status", 500, "transaction_id", TRANSACTION_ID, "exception_type", "IOException"));
+        verifyNoMoreInteractions(logger);
     }
 
     private void performRejected(final int expected) throws Exception {
@@ -259,12 +300,13 @@ class TransactionInterceptorTest {
         return Map.of("status", status, "transaction_id", TRANSACTION_ID);
     }
 
-    private static Map<String, Object> downstreamLogData(final int status, final int downstream) {
-        return Map.of("status", status, "transaction_id", TRANSACTION_ID, "downstream_status", downstream);
+    private static Map<String, Object> downstreamErrorData(final int downstream) {
+        return Map.of("status", 500, "transaction_id", TRANSACTION_ID, "downstream_status", downstream,
+            "exception_type", "IllegalStateException");
     }
 
     private static TransactionRetrievalException apiError(final int status) {
-        return TransactionRetrievalException.downstream(status, new IllegalStateException());
+        return TransactionRetrievalException.downstream(status, new IllegalStateException("Private response detail"));
     }
 
     private HandlerMethod handlerMethod() throws NoSuchMethodException {

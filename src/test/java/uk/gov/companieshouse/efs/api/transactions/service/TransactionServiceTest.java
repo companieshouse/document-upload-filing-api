@@ -82,12 +82,15 @@ class TransactionServiceTest {
     }
 
     @Test
-    void treatsResponseDecodingAsLookupFailure() throws Exception {
+    void preservesSdkWrappedResponseDecodingFailure() throws Exception {
         stubRequest();
-        when(lookup.execute()).thenAnswer(invocation -> {
-            throw new JsonEOFException(null, null, "Invalid response");
-        });
-        assertEquals(Reason.LOOKUP, failure().getReason());
+        var sdkFailure = ApiErrorResponseException.fromIOException(new JsonEOFException(null, null, "Invalid response"));
+        when(lookup.execute()).thenThrow(sdkFailure);
+
+        var thrown = failure();
+        assertEquals(Reason.DOWNSTREAM, thrown.getReason());
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, thrown.getDownstreamStatus());
+        assertSame(sdkFailure, thrown.getCause());
     }
 
     @Test

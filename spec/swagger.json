@@ -126,7 +126,7 @@
     "transactionId": {
       "name": "transactionId",
       "in": "path",
-      "description": "Owning transaction ID",
+      "description": "Owning transaction ID. The transaction must exist and be accessible to the caller before the filing request is processed.",
       "required": true,
       "type": "string"
     },
@@ -162,6 +162,12 @@
     },
     "Unauthorised": {
       "description": "Invalid or missing credentials"
+    },
+    "TransactionForbidden": {
+      "description": "The caller does not have access to the transaction"
+    },
+    "FilingProcessingError": {
+      "description": "The transaction could not be retrieved or the filing request could not be processed"
     }
   },
   "paths": {
@@ -199,6 +205,15 @@
           },
           "401": {
             "$ref": "#/responses/Unauthorised"
+          },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
+          "404": {
+            "$ref": "#/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       },
@@ -252,11 +267,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -305,11 +326,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -358,11 +385,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -399,8 +432,14 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       },
@@ -431,11 +470,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -481,11 +526,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -579,8 +630,14 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       },
@@ -605,11 +662,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -1047,11 +1110,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }
@@ -1078,11 +1147,17 @@
           "401": {
             "$ref": "#/responses/Unauthorised"
           },
+          "403": {
+            "$ref": "#/responses/TransactionForbidden"
+          },
           "404": {
             "$ref": "#/responses/NotFound"
           },
           "409": {
             "$ref": "#/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/responses/FilingProcessingError"
           }
         }
       }

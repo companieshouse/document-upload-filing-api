@@ -12,9 +12,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
@@ -71,7 +73,7 @@ public class TransactionInterceptor implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod)) {
             return true;
         }
-        String requestId = request.getHeader(ApiSdkManager.getXRequestIdHeader());
+        String requestId = resolveRequestId(request);
         String transactionId = getTransactionId(request);
 
         try {
@@ -81,14 +83,14 @@ public class TransactionInterceptor implements HandlerInterceptor {
             provider.validatePresence();
             if (!PATH_SEGMENT.matcher(transactionId).matches()) {
                 return reject(response, new Failure(requestId, transactionId, SC_BAD_REQUEST,
-                    "Missing or invalid transaction ID", null));
+                    "Missing or invalid transaction ID"));
             }
             Transaction transaction = transactionService.getTransaction(transactionId);
             request.setAttribute(TRANSACTION_ATTRIBUTE, transaction);
             logger.infoContext(requestId, "Transaction retrieved successfully", Map.of(TRANSACTION_ID, transactionId));
             return true;
         } catch (InvalidPassthroughException ex) {
-            return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED, ex.getMessage(), null));
+            return reject(response, new Failure(requestId, transactionId, SC_UNAUTHORIZED, ex.getMessage()));
         } catch (TransactionRetrievalException ex) {
             int status = switch (ex.getReason()) {
                 case INVALID_URI -> SC_BAD_REQUEST;
@@ -96,8 +98,23 @@ public class TransactionInterceptor implements HandlerInterceptor {
                     ? ex.getDownstreamStatus() : SC_INTERNAL_SERVER_ERROR;
                 case EMPTY, LOOKUP -> SC_INTERNAL_SERVER_ERROR;
             };
-            return reject(response, new Failure(requestId, transactionId, status, ex.getMessage(), ex));
+            var cause = ex.getCause();
+            String exceptionType = cause == null ? null : cause.getClass().getSimpleName();
+            return reject(response, new Failure(requestId, transactionId, status, ex.getMessage(),
+                ex.getDownstreamStatus(), exceptionType));
         }
+    }
+
+    private static String resolveRequestId(final HttpServletRequest request) {
+        String name = ApiSdkManager.getXRequestIdHeader();
+        if (request.getAttribute(name) instanceof String id && StringUtils.hasText(id)) {
+            return id;
+        }
+        String header = request.getHeader(name);
+        String requestId = StringUtils.hasText(header) ? header : UUID.randomUUID().toString();
+        // The SDK checks the request attribute before the header.
+        request.setAttribute(name, requestId);
+        return requestId;
     }
 
     private static String getTransactionId(final HttpServletRequest request) {
@@ -114,11 +131,15 @@ public class TransactionInterceptor implements HandlerInterceptor {
         if (PATH_SEGMENT.matcher(failure.transactionId()).matches()) {
             data.put(TRANSACTION_ID, failure.transactionId());
         }
-        if (failure.cause() != null && failure.cause().getDownstreamStatus() != null) {
-            data.put("downstream_status", failure.cause().getDownstreamStatus());
+        if (failure.downstreamStatus() != null) {
+            data.put("downstream_status", failure.downstreamStatus());
         }
         if (failure.status() >= SC_INTERNAL_SERVER_ERROR) {
-            logger.errorContext(failure.requestId(), failure.reason(), failure.cause(), data);
+            // SDK exceptions can include the downstream response body in the root cause.
+            if (failure.exceptionType() != null) {
+                data.put("exception_type", failure.exceptionType());
+            }
+            logger.errorContext(failure.requestId(), failure.reason(), null, data);
         } else {
             logger.infoContext(failure.requestId(), failure.reason(), data);
         }
@@ -127,6 +148,9 @@ public class TransactionInterceptor implements HandlerInterceptor {
     }
 
     private record Failure(String requestId, String transactionId, int status, String reason,
-                           TransactionRetrievalException cause) {
+                           Integer downstreamStatus, String exceptionType) {
+        private Failure(String requestId, String transactionId, int status, String reason) {
+            this(requestId, transactionId, status, reason, null, null);
+        }
     }
 }

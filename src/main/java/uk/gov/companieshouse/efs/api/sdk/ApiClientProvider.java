@@ -1,6 +1,9 @@
 package uk.gov.companieshouse.efs.api.sdk;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import org.springframework.stereotype.Component;
@@ -13,6 +16,10 @@ import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 @Component
 @RequestScope
 public class ApiClientProvider {
+    private static final ObjectReader HEADER_READER = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build().reader();
+
     private final String passthrough;
 
     /** Reads the ERIC passthrough header once per request. */
@@ -31,6 +38,11 @@ public class ApiClientProvider {
     public ApiClient getApiClient() throws IOException, InvalidPassthroughException {
         validatePresence();
         try {
+            // The SDK can fall back to application credentials if the decoded token is null.
+            var credentials = HEADER_READER.readTree(passthrough);
+            if (!StringUtils.hasText(credentials.path("access_token").textValue())) {
+                throw new InvalidPassthroughException(null);
+            }
             return ApiSdkManager.getSDK(passthrough);
         } catch (JsonProcessingException ex) {
             throw new InvalidPassthroughException(ex);
